@@ -68,6 +68,7 @@ Project example();
 void save(const Project&, const Path&);
 Project load(const Path&);
 void png(const Image&, const Path&);
+void animation(const Project&,int clip,int direction,const Path&);
 Image readImage(const Path&);
 struct Imaging {
     uintptr_t token=0;

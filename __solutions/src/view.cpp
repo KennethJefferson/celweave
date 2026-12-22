@@ -295,7 +295,7 @@ void Viewport::overlays() {
 void Editor::paint(HDC dc) {
     RECT rc; GetClientRect(hwnd,&rc);
     if(rc.right<=0||rc.bottom<=0) return;
-    dpi=GetDpiForWindow(hwnd)/96.f;
+    dpi=std::min({GetDpiForWindow(hwnd)/96.f,rc.right/960.f,rc.bottom/650.f});
     width=int(std::ceil(rc.right/dpi)); height=int(std::ceil(rc.bottom/dpi));
     hot.clear();
     HDC mem=CreateCompatibleDC(dc);

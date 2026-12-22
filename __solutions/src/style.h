@@ -60,6 +60,21 @@ struct Canvas {
         g.DrawString(s.c_str(),-1,&font,gd::RectF(float(r.x),float(r.y),float(r.w),float(r.h)),&fmt,&b);
     }
     void icon(Rect r,wchar_t code,Pixel color=muted,int size=15) {
+        if(code==moveGlyph) {
+            int x=r.cx(),y=r.cy();
+            line(x-7,y,x+7,y,color); line(x,y-7,x,y+7,color);
+            for(int sign:{-1,1}) for(int side:{-1,1}) {
+                line(x+7*sign,y,x+4*sign,y+3*side,color);
+                line(x,y+7*sign,x+3*side,y+4*sign,color);
+            }
+            return;
+        }
+        if(code==onionGlyph) {
+            gd::Pen front(color),rear(soft);
+            g.DrawEllipse(&rear,r.cx()-8,r.cy()-5,10,10);
+            g.DrawEllipse(&front,r.cx()-2,r.cy()-5,10,10);
+            return;
+        }
         label(r,Name(1,code),color,size,2,1);
     }
     void add(Rect r,int id,Name tip=L"") { e.hot.push_back({r,id,std::move(tip)}); }

@@ -67,6 +67,8 @@ int main() try {
     auto sample=example();
     auto sheet=sample.sheet(0);
     png(sheet,L"run.png");
+    animation(sample,0,1,L"run.apng");
+    CHECK(readImage(L"run.apng").px==sample.compose(0,0,1).px);
     for (int layer=1;layer<=4;layer++) {
         sample.layers[layer].visible=false;
         auto changed=sample.sheet(0);

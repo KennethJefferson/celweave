@@ -31,7 +31,7 @@ Name ask(HWND owner,Name title,Name label,Name value) {
     require(ok>=0,"The input window could not open.");
     return ok?in.value:Name{};
 }
-Path browse(HWND owner,bool output,bool image,Name initial=L"") {
+Path browse(HWND owner,bool output,bool image,Name initial=L"",bool animated=false) {
     wchar_t buf[4096]{};
     for(auto& c:initial) if(wcschr(L"\\/:*?\"<>|",c)) c=L'_';
     wcsncpy_s(buf,initial.c_str(),_TRUNCATE);
@@ -39,10 +39,14 @@ Path browse(HWND owner,bool output,bool image,Name initial=L"") {
     of.lStructSize=sizeof(of); of.hwndOwner=owner;
     of.lpstrFilter=image?L"PNG image (*.png)\0*.png\0":L"CelWeave project (*.celw)\0*.celw\0";
     of.lpstrFile=buf; of.nMaxFile=4096; of.lpstrDefExt=image?L"png":L"celw";
+    if(animated) {
+        of.lpstrFilter=L"Animated PNG (*.apng)\0*.apng\0";
+        of.lpstrDefExt=L"apng";
+    }
     of.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_EXPLORER|(output?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
     if(!(output?GetSaveFileNameW(&of):GetOpenFileNameW(&of))) return {};
     Path path(buf);
-    if(output) require(!_wcsicmp(path.extension().c_str(),image?L".png":L".celw"),
+    if(output) require(!_wcsicmp(path.extension().c_str(),animated?L".apng":image?L".png":L".celw"),
                        "Use the file extension shown in the dialog.");
     return path;
 }
@@ -80,7 +84,7 @@ void Editor::newDoc(Project p,Path path) {
     file=std::move(path);
     past.clear(); future.clear();
     resetView(); view=0; scope=0; tool=Move; mode=Preview::Outfit;
-    playing=true; lastTick=GetTickCount64();
+    playing=true; lastTick=GetTickCount64(); subframe=0;
     notice.clear(); layerScroll=clipScroll=0; focus=0; hover=0;
     syncTitle(); redraw();
 }
@@ -134,6 +138,7 @@ void Editor::menu(int kind) {
     case ExportMenu: {
         auto one=dimensions(p.w,p.h),strip=dimensions(p.w*doc.clip().count,p.h);
         auto all=dimensions(p.w*doc.clip().count,p.h*8);
+        add(ExportAnimation,L"Animated PNG · "+Name(facing[doc.dir])+L"\t"+num(doc.clip().fps)+L" fps"); split();
         add(ExportPose,L"Current frame\t"+one); add(ExportStrip,L"Current direction\t"+strip);
         add(ExportAll,L"Full motion sheet\t"+all); split();
         add(ExportPart,L"Selected layer sheet\t"+all); break;
@@ -188,14 +193,14 @@ void Editor::execute(int id) {
             rate=std::stoi(s);
         }
         require(rate>0 && rate<=60,"Enter an integer from 1 to 60.");
-        edit([&]{m.fps=rate;}); lastTick=GetTickCount64();
+        edit([&]{m.fps=rate;}); lastTick=GetTickCount64(); subframe=0;
     } else if(id>=Scope) scope=id-Scope;
     else if(id>=Swatch) { ink=palette[id-Swatch]; if(tool!=Bucket) tool=Pen; pause(); view=0; }
     else if(id>=Tool) { tool=id-Tool; if(tool!=Move && tool!=Pan) pause(); view=0; }
     else if(id>=View) view=id-View;
     else if(id>=Mode) mode=id==Mode?Preview::Base:id==Mode+1?Preview::Pair:Preview::Outfit;
     else if(id>=Direction) doc.dir=id-Direction;
-    else if(id>=SetMotion) { doc.motion=id-SetMotion; doc.frame=0; lastTick=GetTickCount64(); }
+    else if(id>=SetMotion) { doc.motion=id-SetMotion; doc.frame=0; lastTick=GetTickCount64(); subframe=0; }
     else if(id>=Toggle) {
         auto& track=p.layers.at(id-Toggle); edit([&]{track.visible=!track.visible;});
         mode=Preview::Outfit;
@@ -224,6 +229,14 @@ void Editor::execute(int id) {
         if(!path.empty()) importFile(path,id==Replace);
         break;
     }
+    case ExportAnimation: {
+        auto path=browse(hwnd,true,true,p.title+L"-"+m.name+L"-"+facing[doc.dir]+L".apng",true);
+        if(!path.empty()) {
+            animation(p,doc.motion,doc.dir,path);
+            message(L"Animation exported");
+        }
+        break;
+    }
     case ExportPose: case ExportStrip: case ExportAll: case ExportPart: {
         int frame=doc.frame;
         Name suffix=id==ExportPose?Name(facing[doc.dir])+L"-"+num(frame+1):
@@ -240,7 +253,7 @@ void Editor::execute(int id) {
         auto& from=id==Undo?past:future; auto& to=id==Undo?future:past;
         if(from.empty()) return;
         to.push_back(std::move(doc)); doc=std::move(from.back()); from.pop_back();
-        pause(); reveal(); syncTitle(); break;
+        pause(); reveal(); syncTitle(); notice.clear(); break;
     }
     case Rename: rename(p.title,L"Rename character"); break;
     case RenameLayer: rename(doc.track().name,L"Rename layer"); break;
@@ -280,7 +293,7 @@ void Editor::execute(int id) {
             edit([&]{std::swap(p.layers[l],p.layers[other]); doc.layer=other;});
         reveal(); break;
     }
-    case Play: playing=!playing; lastTick=GetTickCount64(); break;
+    case Play: playing=!playing; lastTick=GetTickCount64(); subframe=0; break;
     case Prev: case Next: pause(); step(id==Prev?-1:1); break;
     case NewFrame: case DupFrame: case DelFrame:
         pause();

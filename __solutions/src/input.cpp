@@ -15,13 +15,12 @@ void Editor::tick() {
     auto now=GetTickCount64();
     if(!notice.empty() && now>=toastUntil) { notice.clear(); redraw(); }
     if(hover && now-hoverSince>550 && now-hoverSince<600 && !playing) redraw();
-    if(!playing || IsIconic(hwnd)) { lastTick=now; return; }
+    if(!playing || IsIconic(hwnd)) { lastTick=now; subframe=0; return; }
     int rate=doc.clip().fps;
-    int n=int((now-lastTick)*rate/1000);
-    if(n>0) {
-        lastTick+=uint64_t(n)*1000/rate;
-        step(n);
-    }
+    subframe+=(now-lastTick)*rate;
+    lastTick=now;
+    if(subframe>=1000) step(int((subframe/1000)%doc.clip().count));
+    subframe%=1000;
 }
 void Editor::adjust(int dx,int dy) {
     auto& t=doc.track().clips[doc.motion];
@@ -76,8 +75,10 @@ void Editor::press(int x,int y,int button) {
         if(!doc.track().visible || (mode==Preview::Base && doc.layer!=0)) {
             message(L"Show the selected layer first"); return;
         }
-        commit(); active=Surface;
-        mark(lastX,lastY);
+        // A press that only pauses playback must preserve the undo stack.
+        active=Surface;
+        if(tool==Move) { dragX=0; redraw(); }
+        else { commit(); mark(lastX,lastY); }
         if(tool==Bucket) { active=No; return; }
     } else if(id!=Surface) { execute(id); return; }
     if(active) { SetCapture(hwnd); move(x,y); }
@@ -94,7 +95,10 @@ void Editor::move(int x,int y) {
     } else if(active==Surface) {
         int tx=int(std::floor(double(x-art.x)*doc.p.w/art.w));
         int ty=int(std::floor(double(y-art.y)*doc.p.h/art.h));
-        if(tx!=lastX||ty!=lastY) mark(tx,ty);
+        if(tx!=lastX||ty!=lastY) {
+            if(tool==Move && !dragX) { commit(); dragX=1; }
+            mark(tx,ty);
+        }
     }
 }
 void Editor::release() {

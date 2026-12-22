@@ -33,7 +33,11 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_GETMINMAXINFO: {
             auto* limits=reinterpret_cast<MINMAXINFO*>(lp);
             int dpi=GetDpiForWindow(window);
-            limits->ptMinTrackSize={MulDiv(980,dpi,96),MulDiv(696,dpi,96)};
+            MONITORINFO info{};
+            info.cbSize=sizeof(info);
+            GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&info);
+            limits->ptMinTrackSize={std::min<LONG>(MulDiv(980,dpi,96),info.rcWork.right-info.rcWork.left),
+                std::min<LONG>(MulDiv(700,dpi,96),info.rcWork.bottom-info.rcWork.top)};
             return 0;
         }
         case WM_DPICHANGED: {

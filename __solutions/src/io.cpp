@@ -26,9 +26,9 @@ static void replaceFile(const Path& path,const std::function<void(const Path&)>&
                 "Cannot replace destination. Check for a read-only or locked file.");
     } catch (...) { DeleteFileW(tmp.c_str()); throw; }
 }
+static const CLSID pngId={0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0,0,0xf8,0x1e,0xf3,0x2e}};
 void png(const Image& im,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
-        const CLSID pngId={0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0,0,0xf8,0x1e,0xf3,0x2e}};
         Gdiplus::Bitmap src(im.w,im.h,im.w*4,PixelFormat32bppARGB,
                             reinterpret_cast<BYTE*>(const_cast<Pixel*>(im.px.data())));
         require(src.Save(tmp.c_str(),&pngId)==Gdiplus::Ok,"Cannot encode the PNG.");
@@ -128,5 +128,86 @@ Project load(const Path& path) {
     }
     require(word()==~signature && in.peek()==EOF,"Damaged project footer.");
     return p;
+}
+}
+
+namespace cw {
+namespace {
+using Bytes=std::vector<unsigned char>;
+void big(Bytes& bytes,uint32_t v) {
+    for(int shift:{24,16,8,0}) bytes.push_back(uint8_t(v>>shift));
+}
+void chunk(std::ostream& stream,const char* tag,const Bytes& data) {
+    Bytes bytes;
+    big(bytes,uint32_t(data.size()));
+    bytes.insert(bytes.end(),tag,tag+4);
+    bytes.insert(bytes.end(),data.begin(),data.end());
+    uint32_t crc=0xffffffff;
+    for(size_t i=4;i<bytes.size();++i) {
+        crc^=bytes[i];
+        for(int j=0;j<8;j++) crc=(crc>>1)^((crc&1)?0xedb88320u:0u);
+    }
+    big(bytes,~crc);
+    stream.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());
+}
+// Reuse the system PNG encoder for each full RGBA frame. Exclude metadata
+// chunks so only the first frame supplies the image header for the animation.
+Bytes compressed(Image& image,Bytes& header) {
+    IStream* temp=nullptr;
+    require(SUCCEEDED(CreateStreamOnHGlobal(nullptr,TRUE,&temp)),"Can't allocate the PNG stream.");
+    std::shared_ptr<IStream> mem(temp,[](IStream* s){s->Release();});
+    Gdiplus::Bitmap bmp(image.w,image.h,image.w*4,PixelFormat32bppARGB,reinterpret_cast<BYTE*>(image.px.data()));
+    require(bmp.Save(temp,&pngId)==Gdiplus::Ok,"Could not encode this frame.");
+    STATSTG size{};
+    require(SUCCEEDED(temp->Stat(&size,STATFLAG_NONAME)) && size.cbSize.QuadPart<16000000,"Invalid PNG stream.");
+    Bytes bytes(size.cbSize.LowPart);
+    ULONG read=0;
+    require(SUCCEEDED(temp->Seek({},STREAM_SEEK_SET,nullptr)) &&
+            SUCCEEDED(temp->Read(bytes.data(),ULONG(bytes.size()),&read)) && read==bytes.size(),"Incomplete PNG.");
+    Bytes pixels;
+    for(size_t i=8;i+12<=bytes.size();) {
+        size_t len=0;
+        for(int k=0;k<4;k++) len=len*256+bytes[i+k];
+        require(len<=bytes.size()-i-12,"Incomplete PNG chunk.");
+        auto first=bytes.begin()+i+8;
+        if(!memcmp(bytes.data()+i+4,"IHDR",4)) header.assign(first,first+len);
+        if(!memcmp(bytes.data()+i+4,"IDAT",4)) pixels.insert(pixels.end(),first,first+len);
+        i+=len+12;
+    }
+    require(header.size()==13 && header[8]==8 && header[9]==6 && !pixels.empty(),"Expected RGBA PNG data.");
+    return pixels;
+}
+}
+void animation(const Project& p,int clip,int direction,const Path& dest) {
+    auto& m=p.motions.at(clip);
+    replaceFile(dest,[&](const Path& tmp) {
+        std::ofstream out(tmp,std::ios::binary);
+        out.write("\211PNG\r\n\032\n",8);
+        uint32_t seq=0;
+        for(int i=0;i<m.count;i++) {
+            Image im=p.compose(clip,i,direction);
+            Bytes header;
+            auto data=compressed(im,header);
+            if(i==0) {
+                chunk(out,"IHDR",header);
+                Bytes animationInfo;
+                big(animationInfo,m.count); big(animationInfo,0);
+                chunk(out,"acTL",animationInfo);
+            }
+            Bytes frame;
+            big(frame,seq++); big(frame,p.w); big(frame,p.h); big(frame,0); big(frame,0);
+            frame.insert(frame.end(),{0,1,0,uint8_t(m.fps),0,0}); // delay 1/fps, replace full frame
+            chunk(out,"fcTL",frame);
+            if(!i) chunk(out,"IDAT",data);
+            else {
+                Bytes tagged;
+                big(tagged,seq++); tagged.insert(tagged.end(),data.begin(),data.end());
+                chunk(out,"fdAT",tagged);
+            }
+        }
+        chunk(out,"IEND",{});
+        out.close();
+        require(out.good(),"Cannot save animation. Check free disk space.");
+    });
 }
 }

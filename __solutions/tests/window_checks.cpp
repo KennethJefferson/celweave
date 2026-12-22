@@ -31,6 +31,7 @@ int main() try {
     Imaging imaging;
     Editor e;
     HWND hwnd=createWindow(e,1400,930);
+    CHECK(GetClassLongPtrW(hwnd,GCLP_HICON)!=0);
     e.newDoc(example());
     int dpi=int(GetDpiForWindow(hwnd));
     auto px=[&](int i){return MulDiv(i,dpi,96);};
@@ -46,6 +47,11 @@ int main() try {
         SendMessageW(hwnd,WM_LBUTTONUP,0,xy);
     };
     capture(e,px(1380),px(880),L"studio.png");
+    LPARAM center=MAKELPARAM(px(e.art.cx()),px(e.art.cy()));
+    SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,center);
+    SendMessageW(hwnd,WM_LBUTTONUP,0,center);
+    CHECK(e.saved==e.doc.version && !e.playing && e.past.empty());
+    click(Play);
     auto before=e.preview(0,1).px;
     click(Toggle+4);
     CHECK(e.playing && !e.doc.track().visible && before!=e.preview(0,1).px);
@@ -87,6 +93,13 @@ int main() try {
     CHECK(e.doc.p.layers.size()==6 && e.doc.p.sheet(0,-1,5).px==e.doc.p.sheet(0).px);
     e.execute(Undo);
     CHECK(e.doc.p.layers.size()==5 && e.saved==e.doc.version);
+    e.newDoc(blank(128,128));
+    e.importFile(L"import.png",true);
+    CHECK(e.doc.p.layers.size()==1 && e.doc.p.sheet(0).px==readImage(L"import.png").px);
+    e.execute(Undo);
+    CHECK(!e.doc.current().art);
+    e.pause();
+    capture(e,px(1000),px(680),L"blank.png");
     DestroyWindow(hwnd);
     std::cout<<"PASS live layering, navigation, movement, drawing, undo, save, reopen and import\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

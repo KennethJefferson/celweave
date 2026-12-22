@@ -17,7 +17,7 @@ struct Rect {
 };
 enum Cmd {
     No, FileMenu, EditMenu, NewDoc, Open, Save, SaveAs, Sample, ExportMenu,
-    ExportPose, ExportStrip, ExportAll, ExportPart, Import, Undo, Redo, Rename,
+    ExportPose, ExportStrip, ExportAll, ExportPart, ExportAnimation, Import, Undo, Redo, Rename,
     Play, Prev, Next, Speed, NewFrame, DupFrame, DelFrame, Earlier, Later, FrameMenu,
     NewClip, CopyClip, DelClip, RenameClip, ClipMenu, NewLayer, CopyLayer, DelLayer, RenameLayer,
     Up, Down, LayerMenu, Clear, Copy, Paste, Reset, PickColor, Opacity, Center,
@@ -40,6 +40,7 @@ struct Editor {
     Document doc;
     Path file;
     uint64_t serial=0, saved=0, lastTick=0, toastUntil=0,hoverSince=0;
+    uint64_t subframe=0;
     int width=0,height=0, mx=-1,my=-1, hover=0, active=0, focus=0;
     float dpi=1;
     bool playing=true, lines=false,onion=false,keyboard=false;
