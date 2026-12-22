@@ -49,6 +49,14 @@ int main() try {
     CHECK(kite.sheet(0).px!=original);
     save(kite,L"wing.celw");CHECK(load(L"wing.celw").sheet(0).px==kite.sheet(0).px);
     CHECK(dissolve(p.sheet(0),p.sheet(0),128).px==p.sheet(0).px);
+    Mesh flat;
+    auto originalFrame=kite.compose(0,0,1);
+    CHECK(flat.warp(originalFrame).px==originalFrame.px);
+    cel(kite,0,0,0,1).key.on=true;
+    Key& warped=cel(kite,0,0,4,1).key;
+    warped.on=true;warped.mesh.offset[8]=16;warped.mesh.offset[9]=-8;
+    CHECK(kite.sample(0,0,2,1).mesh.offset[8]==8);
+    save(kite,L"warped.celw");CHECK(load(L"warped.celw").sheet(0).px==kite.sheet(0).px);
     auto demo=example();
     auto dir=Path(L"games")/std::to_wstring(std::filesystem::file_time_type::clock::now().time_since_epoch().count());
     for(int i=0;i<=4;i++) gameExport(demo,0,dir/std::to_wstring(i),Preset(i));

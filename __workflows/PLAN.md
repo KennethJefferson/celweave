@@ -17,3 +17,7 @@
 ## Open questions
 
 Which local image and motion models will the user prefer? No configured ComfyUI server was detected during intake.
+
+## Result
+
+All six milestones were built and tested in order. See [release verification](RELEASES.md) for the clean build, package, legacy recovery and protocol checks. Model-specific evaluation and imports in external game editors remain unverified.

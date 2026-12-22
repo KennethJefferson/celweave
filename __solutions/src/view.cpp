@@ -39,7 +39,7 @@ struct Viewport:Canvas {
         button({L+326,11,64,32},Game,L"Game",e.playtest,L"Preview, hitboxes and game exports");
         button({L+392,11,62,32},Assist,e.job.valid()?L"Busy":L"Assist",e.job.valid(),L"Local generation and video");
         int start=L+460;
-        label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
+        if(w-290-start>=64) label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
         action({w-285,11,32,32},Help,0xe897,L"Keyboard shortcuts  ·  F1");
         rect({w-240,10,92,34},surface,7,border);
         button({w-240,10,92,34},Save,L"Save",false,L"Save project  ·  Ctrl S",saveGlyph);
@@ -48,7 +48,7 @@ struct Viewport:Canvas {
     void library() {
         rect({0,55,L,h-55},panel);
         rect({L-1,55,1,h-55},border);
-        label({18,65,L-55,30},L"Character",muted,12,1);
+        button({12,64,118,31},AssetBrowser,L"Library",e.browsing,L"Browse projects and PNG assets",folder);
         action({L-45,65,30,30},Rename,pencil,L"Rename character",false,true,13);
         rect({13,101,L-27,68},surface,8,border);
         rect({21,109,52,52},field,6);
@@ -57,6 +57,8 @@ struct Viewport:Canvas {
         label({85,136,L-90,18},dimensions(p.w,p.h)+L" px",muted,12);
         add({13,101,L-27,68},Rename,L"Rename character");
         label({18,180,L-70,36},L"Motions",text,15,1);
+        label({L-84,180,40,36},L"⠿",e.hover==DockMotions?teal:soft,16,1,1);
+        add({13,180,L-62,36},DockMotions,L"Drag to dock motions on either side");
         action({L-47,183,32,30},ClipMenu,more,L"Motion options");
         int paletteY=h-192;
         int total=int(p.motions.size());
@@ -110,6 +112,8 @@ struct Viewport:Canvas {
         int room=std::max(2,(h-426)/slot);
         int top=165;
         label({x,148,r,20},L"Layers   "+num(n),muted,12,1);
+        label({w-49,148,29,20},L"⠿",e.hover==DockLayers?teal:soft,15,1,1);
+        add({x,148,r,20},DockLayers,L"Drag to dock layers on either side");
         e.layerScroll=std::clamp(e.layerScroll,0,std::max(0,n-room));
         e.items={R,top,w-R,slot*room};
         for(int i=0;i<std::min(n,room);i++) {
@@ -161,6 +165,20 @@ struct Viewport:Canvas {
             button({x,y+201,r,34},Replace,L"Replace artwork",false,L"Load a cel, strip or sheet  ·  Ctrl Shift I",importGlyph);
         }
     }
+    void docks() {
+        if(!e.swapDocks){library();inspector();return;}
+        auto offsetPanel=[&](int dx,bool left) {
+            size_t start=e.hot.size();
+            auto transform=g.Save();
+            g.TranslateTransform(float(dx),0);
+            if(left) {library();e.clips.x+=dx;}
+            else {inspector();e.items.x+=dx;e.opacity.x+=dx;}
+            for(size_t i=start;i<e.hot.size();i++)e.hot[i].box.x+=dx;
+            g.Restore(transform);
+        };
+        offsetPanel(w-L,true);offsetPanel(-R,false);
+        int temp=L;L=w-R;R=w-temp;C=(L+R)/2;
+    }
     void viewport();
     void timeline();
     void overlays();
@@ -189,7 +207,26 @@ void Viewport::viewport() {
     g.SetClip(gd::Rect(L,104,R-L,time-104));
     rect(e.stage,bg);
     for(int y=116;y<time;y+=20) for(int x=L+12;x<R;x+=20) rect({x,y,1,1},0xff3a3e47);
-    if(e.playtest) {
+    if(e.browsing) {
+        rect(e.stage,bg);
+        label({L+18,114,R-L-256,35},L"Project library",text,16,1);
+        button({R-245,114,105,34},AddAsset,L"Browse…",false,L"Open a project or import art");
+        button({R-129,114,112,34},AssetBrowser,L"Close   Esc",true);
+        if(e.assets.empty()) label({L+15,172,R-L-30,78},L"Use Browse or place PNG and .celw files in Library.",muted,14,1,1);
+        int tw=(R-L-32)/3,th=(time-211)/3;
+        for(int i=0;i<int(e.tiles.size());i++) {
+            int id=AssetOpen+i;
+            auto& path=e.assets[e.page*9+i];
+            Rect tile{L+17+i%3*tw,160+i/3*th,tw-7,th-7};
+            rect(tile,e.hover==id?selected:panel,8,e.hover==id?teal:border);
+            sprite(e.tiles[i],{tile.x+6,tile.y+4,tile.w-12,tile.h-33});
+            label({tile.x+7,tile.y+tile.h-29,tile.w-14,25},path.filename().wstring(),text,12,1,1);
+            add(tile,id,path.extension()==L".celw"?L"Open project in new window":L"Import PNG as a layer");
+        }
+        action({C-83,time-47,36,32},BrowserBack,back,L"Previous page",false,e.page>0);
+        action({C+47,time-47,36,32},BrowserNext,forward,L"Next page",false,(e.page+1)*9<int(e.assets.size()));
+        label({C-42,time-47,84,32},num(e.page+1)+L" / "+num(std::max(1,(int(e.assets.size())+8)/9)),muted,12,1,1);
+    } else if(e.playtest) {
         auto stage=e.stage;
         int floor=stage.cy()+68;
         rect(stage,0xff1c2944);
@@ -241,6 +278,31 @@ void Viewport::viewport() {
             sprite(dissolve(p.compose(e.oldMotion,e.oldFrame,d.dir,e.mode,d.layer),e.preview(d.frame,d.dir),
                 255-int((e.blendUntil-now)*255/220)),e.art);
         else sprite(e.preview(d.frame,d.dir),e.art);
+        add(e.stage,Surface);
+        auto handle=[&](int u,int v,int id,Pixel color,const Name& tip) {
+            if(!e.stage.has(u,v))return;
+            rect({u-6,v-6,13,13},e.hover==id?color:field,5,color);
+            rect({u-2,v-2,5,5},e.hover==id?field:color,2);
+            add({u-8,v-8,17,17},id,tip);
+        };
+        if(e.showMesh) {
+            const auto mesh=p.sample(d.layer,d.motion,d.frame,d.dir).mesh;
+            std::array<std::pair<int,int>,9> nodes{};
+            for(int i=0;i<9;i++){
+                auto [a,b]=mesh.vertex(i,p.w,p.h);
+                nodes[i]={xx+int(round(a*dw/p.w)),yy+int(round(b*dh/p.h))};
+            }
+            auto join=[&](int i,int j,Pixel color){
+                auto [a,b]=nodes[i];auto [u,v]=nodes[j];
+                line(a,b,u,v,color);
+            };
+            for(int i=0;i<9;i++) {
+                if(i%3)join(i-1,i,0xa463e4cc);
+                if(i>=3)join(i-3,i,0xa463e4cc);
+                if(i!=4 && i%2==0)join(i,4,0x6884ceff);
+            }
+            for(int i=0;i<9;i++)handle(nodes[i].first,nodes[i].second,MeshPoint+i,teal,L"Drag to warp this layer");
+        }
         if(e.bones) for(int i=0;i<int(p.layers.size());i++) {
             auto& item=p.layers[i];
             if(!item.length && i!=d.layer) continue;
@@ -250,6 +312,9 @@ void Viewport::viewport() {
             Pixel tint=i==d.layer?teal:0xffffc153;
             line(ax,ay,bx,by,field,5);line(ax,ay,bx,by,tint,2);
             rect({ax-5,ay-5,11,11},field,5,tint);rect({bx-3,by-3,7,7},tint,3);
+            int parent=p.findId(item.parent);
+            if(i==d.layer && item.length && parent>=0 && p.layers[parent].length && !p.layers[parent].locked)
+                handle(bx,by,DragTip,0xffffbf56,L"Drag the two-bone IK target");
         }
         if(e.lines && scale>=3) {
             for(int i=1;i<p.w;i++) line(xx+i*dw/p.w,yy,xx+i*dw/p.w,yy+dh,0x54121620);
@@ -259,7 +324,6 @@ void Viewport::viewport() {
             int x=a>0?xx:xx+dw,y=b>0?yy:yy+dh;
             line(x,y,x+10*a,y,soft); line(x,y,x,y+10*b,soft);
         }
-        add(e.stage,Surface);
         rect({L+14,118,40,224},panel,9,border);
         const wchar_t glyphs[]={moveGlyph,pencil,eraserGlyph,0xe790,pickerGlyph,hand};
         const Name tips[]={L"Move layer  ·  V",L"Pencil  ·  B",L"Eraser  ·  E",L"Flood fill  ·  F",L"Pick color  ·  I",L"Pan  ·  H"};
@@ -282,6 +346,9 @@ void Viewport::viewport() {
             int wx=xx+int(a.handX*scale),wy=yy+int(a.handY*scale);
             line(wx-10,wy,wx+10,wy,0xffffb342,2);line(wx,wy-10,wx,wy+10,0xffffb342,2);
             label({xx+8,yy+7,dw-16,20},a.event,teal,12,1);
+            if(a.w || a.h)handle(xx+int(a.x*scale),yy+int(a.y*scale),DragBox,teal,L"Move hitbox");
+            handle(xx+int((a.x+a.w)*scale),yy+int((a.y+a.h)*scale),SizeBox,teal,L"Resize hitbox");
+            handle(wx,wy,DragHand,0xffffb342,L"Move weapon anchor");
         }
         if(e.graph) {
             int u=L+66,v=time-139;
@@ -356,10 +423,16 @@ void Viewport::timeline() {
     }
 }
 void Viewport::overlays() {
-    add({L-3,55,6,h-55},ResizeLibrary,L"Resize library");
-    add({R-3,55,6,h-55},ResizeInspector,L"Resize inspector");
+    add({L-3,55,6,h-55},e.swapDocks?ResizeInspector:ResizeLibrary,L"Resize panel");
+    add({R-3,55,6,h-55},e.swapDocks?ResizeLibrary:ResizeInspector,L"Resize panel");
     add({L,time-4,R-L,8},ResizeTimeline,L"Resize timeline");
     rect({C-20,time-1,40,3},e.hover==ResizeTimeline?teal:soft,1);
+    if(e.active==DockMotions || e.active==DockLayers) {
+        bool right=e.mx>=w/2;
+        rect(right?Rect{R,55,w-R,h-55}:Rect{0,55,L,h-55},0x244fc9be,0,teal);
+        rect({C-114,time-68,228,36},field,7,border);
+        label({C-114,time-68,228,36},right?L"Dock on the right":L"Dock on the left",teal,13,1,1);
+    }
     if(e.keyboard) for(auto& i:e.hot) if(i.id==e.focus)
         rect(i.box,0x1165e3c2,5,teal);
     if(e.job.valid()) {
@@ -381,7 +454,7 @@ void Viewport::overlays() {
 }
 void Editor::paint(HDC dc) {
     RECT rc; GetClientRect(hwnd,&rc);
-    if(rc.right<=0||rc.bottom<=0) return;
+    if(rc.right<=0||rc.bottom<=0||doc.p.layers.empty()) return;
     dpi=std::min({GetDpiForWindow(hwnd)/96.f,rc.right/960.f,rc.bottom/650.f});
     width=int(std::ceil(rc.right/dpi)); height=int(std::ceil(rc.bottom/dpi));
     hot.clear();
@@ -392,7 +465,7 @@ void Editor::paint(HDC dc) {
         gd::Graphics g(mem);
         g.ScaleTransform(dpi,dpi);
         Viewport v(*this,g);
-        v.header(); v.library(); v.inspector(); v.viewport(); v.timeline(); v.overlays();
+        v.header(); v.docks(); v.viewport(); v.timeline(); v.overlays();
     }
     BitBlt(dc,0,0,rc.right,rc.bottom,mem,0,0,SRCCOPY);
     SelectObject(mem,old); DeleteObject(bmp); DeleteDC(mem);

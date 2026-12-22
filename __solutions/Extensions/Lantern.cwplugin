@@ -1,0 +1,6 @@
+{
+  "steps": [
+    {"op":"scene", "motion":0, "x":4, "y":0, "light":38, "particles":27, "bloom":34},
+    {"op":"effects", "layer":0, "shadow":2}
+  ]
+}

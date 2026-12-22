@@ -79,7 +79,7 @@ void Editor::reveal() {
     clipScroll=doc.motion;
 }
 void Editor::newDoc(Project p,Path path) {
-    clearBackup(); blendUntil=0; playtest=false; graph=false; bones=false;
+    clearBackup(); blendUntil=0; playtest=false; browsing=false;tiles.clear(); graph=false; bones=false; showMesh=false; bounds=false;
     doc={std::move(p)};
     doc.layer=int(doc.p.layers.size())-1;
     doc.version=saved=++serial;
@@ -128,6 +128,7 @@ void Editor::menu(int kind) {
     auto& p=doc.p;
     switch(kind) {
     case FileMenu:
+        add(AssetBrowser,L"Project and asset browser…"); add(OpenWindow,L"Open in new window…");split();
         add(NewDoc,L"New project…\tCtrl+N"); add(Open,L"Open project…\tCtrl+O");
         add(Sample,L"Load Kite example"); split(); add(Save,L"Save\tCtrl+S");
         add(SaveAs,L"Save as…\tCtrl+Shift+S"); split(); add(Import,L"Import new layer…\tCtrl+I");
@@ -296,7 +297,11 @@ void Editor::execute(int id) {
         mode=Preview::Outfit; reveal(); break;
     }
     case DelLayer:
-        if(l>0) edit([&]{p.layers.erase(p.layers.begin()+l); --doc.layer;});
+        if(l>0) edit([&]{
+            int uid=p.layers[l].uid;
+            for(auto& layer:p.layers) if(layer.parent==uid) layer.parent=0;
+            p.layers.erase(p.layers.begin()+l); --doc.layer;
+        });
         reveal(); break;
     case Up: case Down: {
         int other=l+(id==Up?1:-1);

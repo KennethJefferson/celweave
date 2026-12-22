@@ -12,7 +12,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int show) try {
     LocalFree(args);
     if(!path.empty()) {
         try { editor.newDoc(cw::load(path),path); }
-        catch(const std::exception& error) { editor.error(error); editor.newDoc(cw::example()); }
+        catch(const std::exception& error) { editor.newDoc(cw::example()); editor.error(error); }
     } else editor.newDoc(cw::example());
     ShowWindow(window,show);
     UpdateWindow(window);

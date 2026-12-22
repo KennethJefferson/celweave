@@ -32,9 +32,12 @@ enum StudioCmd {
     ClearFX, Link, ResizeLibrary, ResizeInspector, ResizeTimeline, ResetLayout, Recover, AutoSave,
     Blend=3100, Closet=3200,Slot, Pin, ParentLayer, Depth, AutoDepth, SaveLook,
     Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400,
-    Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, CurvePoint=3600,
+    Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, MeshEdit, MeshClear, DragTip, DragBox, SizeBox, DragHand, MeshPoint=3550, CurvePoint=3600,
     Game=3700,Playground,HitBox,Signal,Weapon,ShowBounds,StateMap,GameFiles,ExportPreset=3800,
-    Assist=3900, CancelJob, FitAll, Port, Seed, Checkpoint, AiTask=4000
+    Assist=3900, CancelJob, FitAll, Port, Seed, Checkpoint, AiTask=4000,
+    Workspace=4200, AssetBrowser, OpenWindow, AddAsset, SceneEdit, Parallax, PluginList, KeysEdit, SwapDocks, Audio, BrowserBack, BrowserNext,
+    DockMotions, DockLayers,
+    AssetOpen=4300, PluginRun=4400
 };
 Name prompt(HWND owner,Name title,Name label,Name value=L"");
 Path home();
@@ -74,6 +77,15 @@ struct Editor {
     int cacheLayer=-1,cacheClip=-1;
     Preview cacheMode=Preview::Base;
     std::future<Project> job;
+    std::vector<Path> assets,plugins;
+    std::vector<Image> tiles;
+    bool browsing=false,swapDocks=false,sound=false;
+    int page=0; // library thumbnails
+    std::array<int,26> shortcuts{};
+    void libraryPage(int page);
+    void workspace(int id);
+    void loadKeys();
+    void eventSound(const Name&);
     std::shared_ptr<Operation> progress;
     uint64_t jobVersion=0;
     Request request;
@@ -86,6 +98,7 @@ struct Editor {
     Name signal;
     void gameKey(int vk,bool down);
     void simulate(uint64_t now);
+    bool showMesh=false;
     bool bones=false,elbowUp=false,mix=true,graph=false;
     int oldMotion=0,oldFrame=0;
     uint64_t blendUntil=0;

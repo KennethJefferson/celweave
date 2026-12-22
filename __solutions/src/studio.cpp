@@ -23,7 +23,7 @@ bool Editor::protectedEdit(int cmd) {
     if(!doc.track().locked) return false;
     switch(cmd) {
     case Opacity:case Surface:case Clear:case Mirror:case Paste:case Replace:
-    case Joint:case Spring:case AnimateKey:case DeleteKey:case IK:case DelLayer:case Reset:case Tween:case Link:
+    case Joint:case Spring:case MeshClear:case AnimateKey:case DeleteKey:case IK:case DelLayer:case Reset:case Tween:case Link:
         message(L"Unlock the layer to edit"); return true;
     }
     return false;
@@ -38,7 +38,28 @@ struct Menu {
 void Editor::buildMenu(HMENU m,int kind) {
     Menu ui{m};
     auto& l=doc.track();
-    if(kind==Studio) ui.add(Assist,L"Local generation…");
+    if(kind==Studio) {
+        ui.add(Workspace,L"Workspace and extensions…");
+        ui.add(SceneEdit,L"Camera, lighting and particles…");
+        ui.add(Parallax,L"Layer parallax…");
+    }
+    if(kind==Game) ui.add(Audio,L"Play event WAV files",sound);
+    if(kind==Workspace) {
+        ui.add(AssetBrowser,L"Project and asset browser…");ui.add(OpenWindow,L"Open in new window…");
+        ui.add(SwapDocks,L"Swap dock sides",swapDocks);ui.add(ResetLayout,L"Reset layout");
+        ui.add(KeysEdit,L"Custom shortcuts…");ui.add(PluginList,L"Run extension…");
+    }
+    if(kind==PluginList) {
+        plugins.clear();
+        auto dir=home()/L"Extensions";
+        if(std::filesystem::exists(dir)) for(auto& entry:std::filesystem::directory_iterator(dir)) {
+            if(entry.path().extension()!=L".cwplugin" || plugins.size()>=100) continue;
+            ui.add(PluginRun+int(plugins.size()),entry.path().stem().wstring());
+            plugins.push_back(entry.path());
+        }
+        if(plugins.empty()) ui.add(PluginList,L"No .cwplugin files in Extensions",false,false);
+    }
+    if(kind==Studio) ui.gap();
     if(kind==Assist) {
         ui.add(FitAll,L"Fit clothing by body bounds…");
         ui.add(AiTask+int(Task::Pixels),L"Pixelize image…");
@@ -52,7 +73,7 @@ void Editor::buildMenu(HMENU m,int kind) {
             ui.add(AiTask+i++,title,false,!job.valid());
         ui.add(CancelJob,L"Cancel import or generation",false,job.valid());
     }
-    if(kind==Game || kind==Studio) {
+    if(kind==Game) {
         ui.add(Playground,L"Playground   ·   WASD, Shift, Space, Esc",playtest);
         ui.add(StateMap,L"Motion states…");ui.add(ShowBounds,L"Show hitbox and weapon point",bounds);
         ui.add(HitBox,L"Edit hitbox…");ui.add(Weapon,L"Weapon point…");ui.add(Signal,L"Frame event…");
@@ -68,6 +89,7 @@ void Editor::buildMenu(HMENU m,int kind) {
     if(kind==Studio || kind==FrameMenu) ui.add(Rig,L"Rig and animation…");
     if(kind==Rig) {
         ui.add(AnimateKey,L"Set transform key…");ui.add(DeleteKey,L"Remove key",false,doc.current().key.on);
+        ui.add(MeshEdit,L"Edit mesh on canvas",showMesh);ui.add(MeshClear,L"Reset mesh at frame");
         ui.add(Graph,L"Curve editor",graph);ui.add(Mix,L"Crossfade on motion switch",mix);
         ui.gap();ui.add(Bones,L"Show bones and pivots",bones);
         ui.add(Joint,L"Bone length…");ui.add(Pin,L"Edit pivot…");ui.add(ParentLayer,L"Parent bone…");
@@ -118,6 +140,7 @@ void Editor::studio(int cmd) {
     auto& l=doc.track();
     auto& fx=l.fx;
     if(cmd>=Blend && cmd<Blend+5) { edit([&]{fx.blend=cmd-Blend;}); return; }
+    if(cmd>=Workspace) { workspace(cmd);return; }
     if(cmd>=AiTask && cmd<=AiTask+int(Task::Pixels)) { startJob(cmd-AiTask); return; }
     if(cmd>=ExportPreset && cmd<ExportPreset+6) {
         auto folder=home()/L"Exports"/(L"Export-"+std::to_wstring(GetTickCount64()));
@@ -190,6 +213,11 @@ void Editor::studio(int cmd) {
         });
         bounds=true;view=0;break;
     }
+    case MeshEdit:showMesh=!showMesh;view=0;pause();break;
+    case MeshClear:edit([&]{
+        auto k=p.sample(doc.layer,doc.motion,doc.frame,doc.dir);
+        k.mesh={};k.on=true;doc.current().key=k;
+    });break;
     case Bones:bones=!bones;view=0;break;
     case Mix:mix=!mix;blendUntil=0;break;
     case Graph:graph=!graph;view=0;pause();break;
@@ -266,7 +294,8 @@ void Editor::studio(int cmd) {
     case GroupEye:
         if(!l.group.empty()) edit([&]{
             bool show=!l.visible;
-            for(auto& item:p.layers) if(item.group==l.group) item.visible=show;
+            for(int i=0;i<int(p.layers.size());++i) if(p.layers[i].group==l.group)
+                p.equip(i,show);
         });
         break;
     case ClipBelow: edit([&]{fx.clip=!fx.clip;});break;
@@ -285,7 +314,7 @@ void Editor::studio(int cmd) {
         if(doc.current().link || MessageBoxW(hwnd,L"Replace this direction's artwork with the current cel? Linked frames keep individual offsets.",L"Link artwork",MB_OKCANCEL)==IDOK)
             edit([&]{p.linkFrames(doc.layer,doc.motion,doc.frame,doc.dir);});
         break;
-    case ResetLayout:libraryW=inspectorW=timelineH=0;resetView();break;
+    case ResetLayout:swapDocks=false;libraryW=inspectorW=timelineH=0;resetView();break;
     case AutoSave:autoSave=!autoSave;break;
     case Recover:{
         auto dir=home()/L"Recovery";

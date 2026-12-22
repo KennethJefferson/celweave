@@ -31,9 +31,17 @@ Pixel over(Pixel front, Pixel back, int opacity=255);
 void draw(Image& dest, const Image& source, int x, int y, int opacity=255);
 void stroke(Image&, int x, int y, int x2, int y2, Pixel, int size=1);
 void fill(Image&, int x, int y, Pixel);
+struct Mesh {
+    std::array<int16_t,18> offset{};
+    bool active() const { return std::any_of(offset.begin(),offset.end(),[](int v){return v!=0;}); }
+    std::pair<double,double> vertex(int point,int w,int h) const;
+    std::pair<double,double> inverse(double x,double y,int w,int h) const;
+    Image warp(const Image&) const;
+};
 struct Key {
     bool on=false;
     int angle=0, scale=100, opacity=100, dx=0, dy=0, bend=0, curve=0;
+    Mesh mesh;
 };
 struct BonePose {
     double x=0,y=0,angle=0,scale=1,opacity=1,bend=0;
@@ -64,13 +72,17 @@ struct Layer {
     int uid=0,parent=0;
     Pixel tint=0;
     bool turnBehind=false;
-    int length=0,spring=0;
+    int length=0,spring=0,parallax=100;
 };
 struct Marker {
     Name event;
     int x=0,y=0,w=0,h=0,handX=0,handY=0;
 };
+struct Scene {
+    int panX=0,panY=0,light=0,particles=0,bloom=0;
+};
 struct Motion {
+    Scene scene;
     Name name;
     int count=8, fps=14;
     std::vector<Marker> markers;
@@ -117,6 +129,8 @@ enum class Preset { Atlas, Unity, Godot, GameMaker, RPG, Batch };
 std::string utf8(const Name&);
 Name wide(const std::string&);
 std::string quotedJson(const Name&);
+void finishScene(Image&,const Motion&,int frame);
+void applyRecipe(Project&,const std::string&);
 void gameExport(const Project&,int clip,const Path& dir,Preset);
 Image dissolve(const Image&,const Image&,int amount);
 void composite(Image&, const Image&, int, int, const Layer&,int opacity=-1);

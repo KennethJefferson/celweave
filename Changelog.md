@@ -23,3 +23,7 @@ Adds the Game menu, playable state preview, events, hitboxes, weapon points, tri
 ## 1.5 • 2026-12-22
 
 Added asynchronous text, reference, direction, inpainting, clothing redraw, video and in-between workflows. FFmpeg decoded a real test clip. Clothing alignment and pixel conversion run locally. The four CTest suites passed including repeated ComfyUI protocol fixtures. No local diffusion checkpoint or live server was available to evaluate generation quality.
+
+## 2.0 • 2026-12-22
+
+Adds draggable IK and game markers, an animated nine-point mesh, parallax, moving light, bloom, particles, event sounds, a paged asset browser, multiple editor windows, panel docking, shortcut remapping, extension recipes, CelWeaveCmd and four MCP tools over stdio. Includes Skyward and Lantern examples. A clean Windows x64 build passed five suites twice. Verified legacy recovery files from 1.1 through 1.5 and launched the extracted package. Use Save as to preserve older project versions.

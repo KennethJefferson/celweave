@@ -19,7 +19,7 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_CREATE: {
             BOOL dark=TRUE;
             DwmSetWindowAttribute(window,20,&dark,sizeof(dark));
-            DragAcceptFiles(window,TRUE); SetTimer(window,1,15,nullptr);
+            e->loadKeys(); DragAcceptFiles(window,TRUE); SetTimer(window,1,15,nullptr);
             return 0;
         }
         case WM_ERASEBKGND:return 1;
@@ -46,11 +46,12 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
             return 0;
         }
         case WM_SIZE:e->redraw();return 0;
-        case WM_TIMER: if(IsWindowEnabled(window)) e->tick();return 0;
+        case WM_TIMER: if(!e->doc.p.layers.empty() && IsWindowEnabled(window)) e->tick();return 0;
         case WM_SETCURSOR:
             if(LOWORD(lp)==HTCLIENT) {
                 auto cursor=IDC_ARROW;
-                if(e->hover==ResizeLibrary || e->hover==ResizeInspector) cursor=IDC_SIZEWE;
+                if(e->active==DockLayers||e->active==DockMotions) cursor=IDC_SIZEALL;
+                else if(e->hover==ResizeLibrary || e->hover==ResizeInspector) cursor=IDC_SIZEWE;
                 else if(e->hover==ResizeTimeline) cursor=IDC_SIZENS;
                 else if(e->active==Center) cursor=IDC_SIZEALL;
                 else if(e->hover==Surface) cursor=e->tool==Move||e->tool==Pan?IDC_SIZEALL:IDC_CROSS;
@@ -74,6 +75,7 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
             else e->keys(int(wp));
             return 0;
         case WM_DROPFILES: {
+            if(e->playtest||e->active) { DragFinish(HDROP(wp));return 0; }
             auto drop=HDROP(wp);
             wchar_t filename[4096]{};
             DragQueryFileW(drop,0,filename,4096);

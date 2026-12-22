@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {"op":"preset", "name":"Original"},
+    {"op":"kit"},
+    {"op":"wing"},
+    {"op":"preset", "name":"Skyward"},
+    {"op":"scene", "light":29, "particles":17, "bloom":30}
+  ]
+}

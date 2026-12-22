@@ -75,6 +75,7 @@ void Project::addClip(Motion m,int copy) {
     if (copy>=0) {
         m.count=motions.at(copy).count;
         m.markers=motions.at(copy).markers;
+        m.scene=motions.at(copy).scene;
     } else m.markers.resize(m.count*8);
     for (auto& l:layers) {
         Track t=copy<0 ? Track(m.count*directions) : l.clips.at(copy);
@@ -131,6 +132,7 @@ Image Project::compose(int clip,int frame,int dir,Preview mode,int selected) con
         if (mode==Preview::Base && i) continue;
         if(l.clips.at(clip).at(frame*directions+dir).art) render(out,i,clip,frame,dir);
     }
+    if(mode==Preview::Outfit) finishScene(out,motions[clip],frame);
     return out;
 }
 Image Project::sheet(int clip,int dir,int solo) const {

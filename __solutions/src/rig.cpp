@@ -18,9 +18,11 @@ Key Project::sample(int layer,int clip,int frame,int dir) const {
     double u=double(frame-a)/(b-a);
     u+=start.curve*.01*u*(1-u);
     auto lerp=[&](int x,int y){return int(std::lround(x+u*(y-x)));};
-    return {true,lerp(start.angle,end.angle),lerp(start.scale,end.scale),
+    Key result{true,lerp(start.angle,end.angle),lerp(start.scale,end.scale),
         lerp(start.opacity,end.opacity),lerp(start.dx,end.dx),lerp(start.dy,end.dy),
-        lerp(start.bend,end.bend),start.curve};
+        lerp(start.bend,end.bend),start.curve,{}};
+    for(int j=0;j<18;j++)result.mesh.offset[j]=int16_t(lerp(start.mesh.offset[j],end.mesh.offset[j]));
+    return result;
 }
 BonePose Project::pose(int index,int m,int f,int d,int level) const {
     require(level<int(layers.size()),"Circular attachment.");
@@ -40,6 +42,12 @@ BonePose Project::pose(int index,int m,int f,int d,int level) const {
         value.y=anchor.endY(length)+anchor.scale*(v*cos(a)+u*sin(a));
         value.angle+=anchor.angle;
         value.scale=std::clamp(anchor.scale*value.scale,.01,32.);
+    }
+    if(level==0) {
+        auto& motion=motions[m];
+        double ratio=std::max(0,f)*l.parallax/(100.*std::max(motion.count-1,1));
+        value.x-=std::round(motion.scene.panX*ratio);
+        value.y-=std::round(motion.scene.panY*ratio);
     }
     if(l.spring) {
         // Warm up the damped joint for three loops for repeatable scrubbing.
@@ -81,7 +89,9 @@ void Project::render(Image& out,int index,int m,int f,int d) const {
     auto b=pose(index,m,f,d);
     int alpha=int(std::round(b.opacity*l.alpha));
     if(!alpha) return;
-    if(!b.angle && b.scale==1 && !b.bend) {
+    const auto mesh=sample(index,m,f,d).mesh;
+    const bool warp=mesh.active();
+    if(!warp && !b.angle && b.scale==1 && !b.bend) {
         composite(out,*c.art,int(b.x)-c.pinX,int(b.y)-c.pinY,l,alpha); return;
     }
     // Inverse-map a row mesh with one horizontal displacement per row.
@@ -93,6 +103,7 @@ void Project::render(Image& out,int index,int m,int f,int d) const {
         if(std::abs(u)<16000 && std::abs(v)<16000)
             transformed.px[j*w+i]=c.art->get(int(round(u))+c.pinX,int(round(v))+c.pinY);
     }
+    if(warp) transformed=mesh.warp(transformed);
     composite(out,transformed,0,0,l,alpha);
 }
 Image dissolve(const Image& a,const Image& b,int amount) {

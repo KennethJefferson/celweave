@@ -13,7 +13,7 @@ void Editor::step(int n) {
 }
 void Editor::tick() {
     auto now=GetTickCount64();
-    if(job.valid()) finishJob();
+    if(job.valid() && !active && !browsing && !playtest) finishJob();
     if(autoSave && !active && doc.version!=saved && backedUp!=doc.version && now>=due) {
         due=now+30000;
         try { backup(); } catch(...) { message(L"Recovery save failed · check folder access"); }
@@ -32,7 +32,7 @@ void Editor::tick() {
             actionFrames=std::max(0,actionFrames-steps);
             for(int i=0;i<std::min(steps,doc.clip().count);i++) {
                 auto& evt=doc.clip().markers[((doc.frame+i+1)%doc.clip().count)*8+doc.dir].event;
-                if(!evt.empty()) {signal=evt;message(evt);}
+                if(!evt.empty()) {signal=evt;message(evt);eventSound(evt);}
             }
         }
         step(steps%doc.clip().count);
@@ -57,7 +57,12 @@ void Editor::mark(int x,int y) {
         if(x!=lastX||y!=lastY) adjust(x-lastX,y-lastY);
     } else {
         auto b=doc.p.pose(doc.layer,doc.motion,doc.frame,doc.dir);
-        auto local=[&](int i,int j) {
+        auto mesh=doc.p.sample(doc.layer,doc.motion,doc.frame,doc.dir).mesh;
+        auto local=[&](double i,double j) {
+            if(mesh.active()) {
+                auto pos=mesh.inverse(i+.5,j+.5,doc.p.w,doc.p.h);
+                i=pos.first-.5;j=pos.second-.5;
+            }
             double co=cos(b.angle*3.141592653589793/180)/b.scale,si=sin(b.angle*3.141592653589793/180)/b.scale;
             double v=(j-b.y)*co-(i-b.x)*si;
             double u=(i-b.x)*co+(j-b.y)*si-b.bend*std::abs(v)*v/(doc.p.h*double(doc.p.h)*.25);
@@ -77,6 +82,10 @@ void Editor::press(int x,int y,int button) {
     if(active) return;
     keyboard=false; focus=0; mx=x; my=y;
     int id=hit(x,y); hover=id; hoverSince=GetTickCount64();
+    if(browsing) {
+        if(id==BrowserBack||id==BrowserNext||id==AssetBrowser||id>=AssetOpen||id==AddAsset) execute(id);
+        return;
+    }
     if(playtest) { if(id==Playground || id==Game) execute(Playground); return; }
     if(button==2) {
         if(id>=SetLayer && id<Toggle) { doc.layer=id-SetLayer; menu(LayerMenu); }
@@ -85,13 +94,20 @@ void Editor::press(int x,int y,int button) {
         else if(id==Surface) menu(EditMenu);
         return;
     }
-    if(button==1 && id==CurvePoint) {
+    if(button==1 && (id==DockLayers || id==DockMotions)) {
+        active=id;SetCapture(hwnd);redraw();return;
+    }
+    if(button==1 && id>=DragTip && id<=DragHand) {
+        if(id==DragTip && protectedEdit(Surface)) return;
+        pause();commit();active=id;dragX=x;dragY=y;SetCapture(hwnd);return;
+    }
+    if(button==1 && (id==CurvePoint || (id>=MeshPoint && id<MeshPoint+9))) {
         if(protectedEdit(Surface)) return;
         pause(); commit(); active=id;
         auto& k=doc.current().key;
         if(!k.on) k=doc.p.sample(doc.layer,doc.motion,doc.frame,doc.dir);
         k.on=true;
-        SetCapture(hwnd); move(x,y);return;
+        dragX=x;dragY=y;SetCapture(hwnd); if(id==CurvePoint)move(x,y);return;
     }
     if(button==1 && id>=SetFrame && id<SetLayer) {
         execute(id); active=id; SetCapture(hwnd); return;
@@ -130,11 +146,34 @@ void Editor::move(int x,int y) {
     keyboard=false; mx=x; my=y;
     int id=hit(x,y);
     if(id!=hover) { hover=id; hoverSince=GetTickCount64(); redraw(); }
-    if(active==CurvePoint) {
+    if(active>=MeshPoint && active<MeshPoint+9) {
+        int n=active-MeshPoint;
+        auto& values=doc.current().key.mesh.offset;
+        values[2*n]=int16_t(std::clamp(int(round((x-art.x)*double(doc.p.w)/art.w-n%3*doc.p.w*.5)),-512,512));
+        values[2*n+1]=int16_t(std::clamp(int(round((y-art.y)*double(doc.p.h)/art.h-n/3*doc.p.h*.5)),-512,512));
+        cacheVer=~0ull;redraw();
+    } else if(active==DragTip) {
+        int a=int(round((x-art.x)*double(doc.p.w)/art.w-.5)),b=int(round((y-art.y)*double(doc.p.h)/art.h-.5));
+        doc.p.ik(doc.layer,doc.motion,doc.frame,doc.dir,a,b,elbowUp);
+        cacheVer=~0ull;redraw();
+    } else if(active==DragHand || active==DragBox || active==SizeBox) {
+        int dx=int(round((x-dragX)*double(doc.p.w)/art.w)),dy=int(round((y-dragY)*double(doc.p.h)/art.h));
+        auto& markers=doc.clip().markers;
+        for(int i=0;i<int(markers.size());++i) {
+            if((scope<2 && i%8!=doc.dir)||(scope==0 && i/8!=doc.frame)) continue;
+            auto src=past.back().clip().markers[i];
+            auto& a=markers[i];
+            auto shift=[](int v){return std::clamp(v,-4096,4096);};
+            if(active==DragHand){a.handX=shift(src.handX+dx);a.handY=shift(src.handY+dy);}
+            if(active==DragBox){a.x=shift(src.x+dx);a.y=shift(src.y+dy);}
+            if(active==SizeBox){a.w=std::clamp(src.w+dx,0,4096);a.h=std::clamp(src.h+dy,0,4096);}
+        }
+        redraw();
+    } else if(active==CurvePoint) {
         doc.current().key.curve=std::clamp(200*(curveBox.cy()-y)/curveBox.h,-100,100);
         cacheVer=~0ull;redraw();
-    } else if(active==ResizeLibrary) { libraryW=std::clamp(x,182,320); redraw(); }
-    else if(active==ResizeInspector) { inspectorW=std::clamp(width-x,248,390); redraw(); }
+    } else if(active==ResizeLibrary) { libraryW=std::clamp(swapDocks?width-x:x,182,320); redraw(); }
+    else if(active==ResizeInspector) { inspectorW=std::clamp(swapDocks?x:width-x,248,390); redraw(); }
     else if(active==ResizeTimeline) { timelineH=std::clamp(height-y,136,316); redraw(); }
     else if(active==Center) {
         panX=x-dragX; panY=y-dragY; redraw();
@@ -153,6 +192,9 @@ void Editor::move(int x,int y) {
 void Editor::release() {
     int source=active, dest=hit(mx,my);
     active=No;
+    if(source==DockLayers || source==DockMotions) {
+        swapDocks=(source==DockMotions)==(mx>=width/2);redraw();
+    }
     if(source>=SetFrame && source<SetLayer && dest>=SetFrame && dest<SetLayer && dest!=source) {
         int from=source-SetFrame,to=dest-SetFrame,stepBy=to>from?1:-1;
         if(std::max(from,to)<doc.clip().count) edit([&]{
@@ -164,6 +206,7 @@ void Editor::release() {
 }
 void Editor::scroll(int n) {
     if(active||playtest) return;
+    if(browsing) { libraryPage(page-n); return; }
     if(items.has(mx,my)) layerScroll-=n;
     else if(clips.has(mx,my)) clipScroll-=n;
     else if(stage.has(mx,my) && view==0) execute(n>0?ZoomIn:ZoomOut);
@@ -172,7 +215,11 @@ void Editor::scroll(int n) {
 }
 void Editor::keys(int vk) {
     if(active) return;
+    if(browsing) {if(vk==VK_ESCAPE)execute(AssetBrowser);return;}
     bool shift=GetKeyState(VK_SHIFT)<0;
+    if(vk>='A'&&vk<='Z'&&GetKeyState(VK_CONTROL)>=0&&shortcuts[vk-'A']) {
+        execute(shortcuts[vk-'A']);return;
+    }
     if(GetKeyState(VK_CONTROL)<0) {
         switch(vk) {
         case 'O':execute(Open);break; case 'N':execute(NewDoc);break;

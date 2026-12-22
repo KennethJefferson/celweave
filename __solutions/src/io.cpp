@@ -49,7 +49,7 @@ Image readImage(const Path& path) {
 }
 
 static constexpr uint32_t legacy=0x31574c43, signature=0x32574c43;
-static constexpr int format=14;
+static constexpr int format=20;
 static constexpr size_t artBudget=128u*1024*1024; // pixels
 void save(const Project& p,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
@@ -101,6 +101,7 @@ void save(const Project& p,const Path& path) {
                 auto& k=c.key; word(k.on);
                 if(k.on) {
                     word(k.angle);word(k.scale);word(k.opacity);word(k.dx);word(k.dy);word(k.bend);word(k.curve);
+                    for(auto coord:k.mesh.offset) word(coord);
                 }
             }
         }
@@ -108,6 +109,11 @@ void save(const Project& p,const Path& path) {
         for(auto& m:p.motions) for(auto& a:m.markers) {
             name(a.event);word(a.x);word(a.y);word(a.w);word(a.h);word(a.handX);word(a.handY);
         }
+        for(auto& m:p.motions) {
+            auto& s=m.scene;
+            word(s.panX);word(s.panY);word(s.light);word(s.particles);word(s.bloom);
+        }
+        for(auto& layer:p.layers) word(layer.parallax);
         word(~signature);
         out.close(); require(out.good(),"Project write failed. Check free space.");
     });
@@ -166,6 +172,7 @@ Project load(const Path& path) {
     }
     if(magic==signature) {
         int version=bounded(11,format);
+        require(version<=14 || version==20,"Unsupported project version.");
         for(auto& l:p.layers) {
             l.group=name(); l.locked=bounded(0,1)!=0;
             l.fx.blend=bounded(0,4); l.fx.clip=bounded(0,1)!=0;
@@ -199,6 +206,7 @@ Project load(const Path& path) {
                 if(k.on) {
                     k.angle=bounded(-3600,3600); k.scale=bounded(1,800); k.opacity=bounded(0,100);
                     k.dx=bounded(-4096,4096); k.dy=bounded(-4096,4096); k.bend=bounded(-512,512); k.curve=bounded(-100,100);
+                    if(version>=20) for(auto& coord:k.mesh.offset) coord=int16_t(bounded(-512,512));
                 }
             }
         }
@@ -208,6 +216,21 @@ Project load(const Path& path) {
                 a.event=name(); a.x=bounded(-4096,4096);a.y=bounded(-4096,4096);
                 a.w=bounded(0,4096);a.h=bounded(0,4096);
                 a.handX=bounded(-4096,4096);a.handY=bounded(-4096,4096);
+            }
+        }
+        if(version>=20) {
+            for(auto& m:p.motions) {
+                auto& s=m.scene;
+                s.panX=bounded(-2048,2048);s.panY=bounded(-2048,2048);
+                s.light=bounded(0,100);s.particles=bounded(0,200);s.bloom=bounded(0,100);
+            }
+            for(auto& layer:p.layers) layer.parallax=bounded(0,300);
+        }
+        for(int i=0;i<int(p.layers.size());i++) {
+            int parent=i;
+            for(int depth=0;parent>=0;depth++) {
+                require(depth<int(p.layers.size()),"Circular layer hierarchy.");
+                parent=p.findId(p.layers[parent].parent);
             }
         }
     }
