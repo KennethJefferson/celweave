@@ -1,0 +1,154 @@
+#include "editor.h"
+#include <cmath>
+
+namespace cw {
+int Editor::hit(int x,int y) const {
+    for(auto it=hot.rbegin();it!=hot.rend();++it)
+        if(it->box.has(x,y)) return it->id;
+    return No;
+}
+void Editor::step(int n) {
+    doc.frame=(doc.frame+n+doc.clip().count)%doc.clip().count;
+    redraw();
+}
+void Editor::tick() {
+    auto now=GetTickCount64();
+    if(!notice.empty() && now>=toastUntil) { notice.clear(); redraw(); }
+    if(hover && now-hoverSince>550 && now-hoverSince<600 && !playing) redraw();
+    if(!playing || IsIconic(hwnd)) { lastTick=now; return; }
+    int rate=doc.clip().fps;
+    int n=int((now-lastTick)*rate/1000);
+    if(n>0) {
+        lastTick+=uint64_t(n)*1000/rate;
+        step(n);
+    }
+}
+void Editor::adjust(int dx,int dy) {
+    auto& t=doc.track().clips[doc.motion];
+    for(int i=0;i<int(t.size());i++) {
+        if(scope<2 && i%8!=doc.dir) continue;
+        if(scope==0 && i/8!=doc.frame) continue;
+        if(!dx && !dy) t[i].x=t[i].y=0;
+        else {
+            t[i].x=std::clamp(t[i].x+dx,-doc.p.w,doc.p.w);
+            t[i].y=std::clamp(t[i].y+dy,-doc.p.h,doc.p.h);
+        }
+    }
+}
+void Editor::mark(int x,int y) {
+    auto& c=doc.current();
+    int tx=x-c.x,ty=y-c.y;
+    if(tool==Move) {
+        if(x!=lastX||y!=lastY) adjust(x-lastX,y-lastY);
+    } else {
+        Image& im=c.edit(doc.p.w,doc.p.h);
+        if(tool==Bucket) fill(im,tx,ty,ink);
+        else stroke(im,lastX-c.x,lastY-c.y,tx,ty,tool==Eraser?0:ink,brush);
+    }
+    cacheVer=~0ull;
+    lastX=x; lastY=y; redraw();
+}
+void Editor::press(int x,int y,int button) {
+    if(active) return;
+    keyboard=false; focus=0; mx=x; my=y;
+    int id=hit(x,y); hover=id; hoverSince=GetTickCount64();
+    if(button==2) {
+        if(id>=SetLayer && id<Toggle) { doc.layer=id-SetLayer; menu(LayerMenu); }
+        else if(id>=SetFrame && id<SetLayer) { execute(id); menu(FrameMenu); }
+        else if(id>=SetMotion && id<Direction) { execute(id); menu(ClipMenu); }
+        else if(id==Surface) menu(EditMenu);
+        return;
+    }
+    if(id==Surface && (button==3 || tool==Pan)) {
+        active=Center; dragX=x-panX; dragY=y-panY;
+    } else if(button!=1) return;
+    else if(id==Opacity) {
+        commit(); active=Opacity;
+    } else if(id==Surface && art.has(x,y)) {
+        pause();
+        lastX=(x-art.x)*doc.p.w/art.w;
+        lastY=(y-art.y)*doc.p.h/art.h;
+        if(tool==Picker) {
+            auto color=preview(doc.frame,doc.dir).get(lastX,lastY);
+            if(color>>24) { ink=color|0xff000000; tool=Pen; }
+            redraw(); return;
+        }
+        if(!doc.track().visible || (mode==Preview::Base && doc.layer!=0)) {
+            message(L"Show the selected layer first"); return;
+        }
+        commit(); active=Surface;
+        mark(lastX,lastY);
+        if(tool==Bucket) { active=No; return; }
+    } else if(id!=Surface) { execute(id); return; }
+    if(active) { SetCapture(hwnd); move(x,y); }
+}
+void Editor::move(int x,int y) {
+    keyboard=false; mx=x; my=y;
+    int id=hit(x,y);
+    if(id!=hover) { hover=id; hoverSince=GetTickCount64(); redraw(); }
+    if(active==Center) {
+        panX=x-dragX; panY=y-dragY; redraw();
+    } else if(active==Opacity) {
+        doc.track().alpha=std::clamp((x-opacity.x)*255/(opacity.w-1),0,255);
+        cacheVer=~0ull; redraw();
+    } else if(active==Surface) {
+        int tx=int(std::floor(double(x-art.x)*doc.p.w/art.w));
+        int ty=int(std::floor(double(y-art.y)*doc.p.h/art.h));
+        if(tx!=lastX||ty!=lastY) mark(tx,ty);
+    }
+}
+void Editor::release() {
+    active=No;
+    if(GetCapture()==hwnd) ReleaseCapture();
+}
+void Editor::scroll(int n) {
+    if(active) return;
+    if(items.has(mx,my)) layerScroll-=n;
+    else if(clips.has(mx,my)) clipScroll-=n;
+    else if(stage.has(mx,my) && view==0) execute(n>0?ZoomIn:ZoomOut);
+    else { pause(); step(-n); }
+    redraw();
+}
+void Editor::keys(int vk) {
+    if(active) return;
+    bool shift=GetKeyState(VK_SHIFT)<0;
+    if(GetKeyState(VK_CONTROL)<0) {
+        switch(vk) {
+        case 'O':execute(Open);break; case 'N':execute(NewDoc);break;
+        case 'S':execute(shift?SaveAs:Save);break; case 'I':execute(Import);break;
+        case 'E':execute(ExportMenu);break; case 'D':execute(DupFrame);break;
+        case 'C':execute(Copy);break; case 'V':execute(Paste);break;
+        case 'Z':execute(shift?Redo:Undo);break; case 'Y':execute(Redo);break;
+        }
+        return;
+    }
+    if(vk>='1' && vk<='8') { execute(Direction+vk-'1'); return; }
+    if(vk>=VK_LEFT && vk<=VK_DOWN) {
+        int amount=shift?5:1; pause();
+        edit([&]{adjust(((vk==VK_RIGHT)-(vk==VK_LEFT))*amount,((vk==VK_DOWN)-(vk==VK_UP))*amount);});
+        return;
+    }
+    switch(vk) {
+    case VK_TAB: {
+        if(hot.empty()) return;
+        int i=0,n=int(hot.size());
+        while(i<n && hot[i].id!=focus) i++;
+        if(i==n) i=shift?0:-1;
+        keyboard=true; focus=hot[(n+i+(shift?-1:1))%n].id; redraw(); break;
+    }
+    case VK_RETURN: if(keyboard) for(const auto& item:hot) if(item.id==focus) {execute(focus);break;} break;
+    case VK_ESCAPE: keyboard=false; focus=0; view=0; mode=Preview::Outfit; tool=Move; redraw(); break;
+    case VK_F1:execute(Help);break;
+    case VK_SPACE:execute(Play);break;
+    case VK_OEM_COMMA:execute(Prev);break; case VK_OEM_PERIOD:execute(Next);break;
+    case VK_DELETE:execute(Clear);break;
+    case 'B':execute(Tool+int(Pen));break; case 'E':execute(Tool+int(Eraser));break;
+    case 'V':execute(Tool+int(Move));break; case 'I':execute(Tool+int(Picker));break;
+    case 'H':execute(Tool+int(Pan));break; case 'F':execute(Tool+int(Bucket));break;
+    case 'M':execute(Mirror);break; case 'G':execute(Lines);break;
+    case 'O':execute(Onion);break; case '0':execute(Fit);break;
+    case VK_OEM_PLUS: case VK_ADD:execute(ZoomIn);break;
+    case VK_OEM_MINUS: case VK_SUBTRACT:execute(ZoomOut);break;
+    }
+}
+}
