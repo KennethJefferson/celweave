@@ -1,10 +1,11 @@
 feature,area,priority,original,clone,notes
-Live wardrobe visibility,composition,must,yes,no,Four items and base
-Timed frame strip,motion,must,yes,no,Updates during playback
-Direction preview,motion,must,yes,no,Eight facings
-Frame grid and sheet,viewport,should,yes,no,Behavior inferred
-Base item and outfit,composition,should,yes,no,Behavior inferred
-Layer editing,editing,must,yes,no,Local pixel tools
-Sheet export,files,must,yes,no,PNG chosen
-Local project and undo,files,must,no,no,Self-contained
+Live wardrobe visibility,composition,must,yes,yes,Four items and base
+Timed frame strip,motion,must,yes,yes,Updates during playback
+Direction preview,motion,must,yes,yes,Eight facings
+Frame grid and sheet,viewport,should,yes,yes,Behavior inferred
+Base item and outfit,composition,should,yes,yes,Behavior inferred
+Layer editing,editing,must,yes,partial,Manual painting and positioning only
+Sheet export,files,must,yes,yes,Transparent PNG
+Local project and undo,files,must,no,yes,Self-contained
+Looping animation export,files,should,no,yes,APNG
 Paid generation and inpainting,services,could,yes,skip,No service contract in video
