@@ -45,6 +45,23 @@ int main() try {
     std::filesystem::resize_file(L"sample.celw",60);
     CHECK(invalid([&]{ load(L"sample.celw"); }));
     CHECK(invalid([&]{ blank(0,1); }));
+    auto sample=example();
+    auto sheet=sample.sheet(0);
+    png(sheet,L"run.png");
+    for (int layer=1;layer<=4;layer++) {
+        sample.layers[layer].visible=false;
+        auto changed=sample.sheet(0);
+        for (int y=0;y<8;y++) for(int x=0;x<8;x++) {
+            bool diff=false;
+            for(int i=0;i<128 && !diff;i++) for(int j=0;j<128;j++)
+                if(changed.get(x*128+i,y*128+j)!=sheet.get(x*128+i,y*128+j)) { diff=true; break; }
+            CHECK(diff);
+        }
+        sample.layers[layer].visible=true;
+    }
+    CHECK(sample.sheet(0).px==sheet.px);
+    save(sample,L"Kite.celw");
+    CHECK(load(L"Kite.celw").sheet(0).px==sheet.px);
     std::cout<<"PASS composition, cel independence, frame edits, imports, I/O and rejection tests\n";
     return 0;
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
