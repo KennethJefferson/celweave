@@ -19,6 +19,7 @@ void Editor::tick() {
     }
     if(!notice.empty() && now>=toastUntil) { notice.clear(); redraw(); }
     if(hover && now-hoverSince>550 && now-hoverSince<600 && !playing) redraw();
+    if(blendUntil) { redraw(); if(now>=blendUntil) blendUntil=0; }
     if(!playing || IsIconic(hwnd)) { lastTick=now; subframe=0; return; }
     int rate=doc.clip().fps;
     subframe+=(now-lastTick)*rate;
@@ -40,14 +41,21 @@ void Editor::adjust(int dx,int dy) {
 }
 void Editor::mark(int x,int y) {
     auto& c=doc.current();
-    auto [ox,oy]=doc.p.offset(doc.layer,doc.motion,doc.frame,doc.dir);
-    int tx=x-ox,ty=y-oy;
     if(tool==Move) {
         if(x!=lastX||y!=lastY) adjust(x-lastX,y-lastY);
     } else {
+        auto b=doc.p.pose(doc.layer,doc.motion,doc.frame,doc.dir);
+        auto local=[&](int i,int j) {
+            double co=cos(b.angle*3.141592653589793/180)/b.scale,si=sin(b.angle*3.141592653589793/180)/b.scale;
+            double v=(j-b.y)*co-(i-b.x)*si;
+            double u=(i-b.x)*co+(j-b.y)*si-b.bend*std::abs(v)*v/(doc.p.h*double(doc.p.h)*.25);
+            return std::pair{int(round(std::clamp(u,-4096.,4096.)))+c.pinX,int(round(std::clamp(v,-4096.,4096.)))+c.pinY};
+        };
+        auto [tx,ty]=local(x,y);
+        auto [sx,sy]=local(lastX,lastY);
         Image& im=c.edit(doc.p.w,doc.p.h);
         if(tool==Bucket) fill(im,tx,ty,ink);
-        else stroke(im,lastX-ox,lastY-oy,tx,ty,tool==Eraser?0:ink,brush);
+        else stroke(im,sx,sy,tx,ty,tool==Eraser?0:ink,brush);
         doc.p.propagate(doc.layer,doc.motion,doc.frame,doc.dir);
     }
     cacheVer=~0ull;
@@ -63,6 +71,14 @@ void Editor::press(int x,int y,int button) {
         else if(id>=SetMotion && id<Direction) { execute(id); menu(ClipMenu); }
         else if(id==Surface) menu(EditMenu);
         return;
+    }
+    if(button==1 && id==CurvePoint) {
+        if(protectedEdit(Surface)) return;
+        pause(); commit(); active=id;
+        auto& k=doc.current().key;
+        if(!k.on) k=doc.p.sample(doc.layer,doc.motion,doc.frame,doc.dir);
+        k.on=true;
+        SetCapture(hwnd); move(x,y);return;
     }
     if(button==1 && id>=SetFrame && id<SetLayer) {
         execute(id); active=id; SetCapture(hwnd); return;
@@ -101,7 +117,10 @@ void Editor::move(int x,int y) {
     keyboard=false; mx=x; my=y;
     int id=hit(x,y);
     if(id!=hover) { hover=id; hoverSince=GetTickCount64(); redraw(); }
-    if(active==ResizeLibrary) { libraryW=std::clamp(x,182,320); redraw(); }
+    if(active==CurvePoint) {
+        doc.current().key.curve=std::clamp(200*(curveBox.cy()-y)/curveBox.h,-100,100);
+        cacheVer=~0ull;redraw();
+    } else if(active==ResizeLibrary) { libraryW=std::clamp(x,182,320); redraw(); }
     else if(active==ResizeInspector) { inspectorW=std::clamp(width-x,248,390); redraw(); }
     else if(active==ResizeTimeline) { timelineH=std::clamp(height-y,136,316); redraw(); }
     else if(active==Center) {

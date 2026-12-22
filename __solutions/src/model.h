@@ -30,10 +30,20 @@ Pixel over(Pixel front, Pixel back, int opacity=255);
 void draw(Image& dest, const Image& source, int x, int y, int opacity=255);
 void stroke(Image&, int x, int y, int x2, int y2, Pixel, int size=1);
 void fill(Image&, int x, int y, Pixel);
+struct Key {
+    bool on=false;
+    int angle=0, scale=100, opacity=100, dx=0, dy=0, bend=0, curve=0;
+};
+struct BonePose {
+    double x=0,y=0,angle=0,scale=1,opacity=1,bend=0;
+    double endX(double length) const;
+    double endY(double length) const;
+};
 struct Cel {
     std::shared_ptr<Image> art;
     int x=0, y=0;
     int link=0,pinX=0,pinY=0,depth=0;
+    Key key{};
     Image& edit(int w,int h);
 };
 using Track = std::vector<Cel>; // frame-major, then facing
@@ -53,6 +63,7 @@ struct Layer {
     int uid=0,parent=0;
     Pixel tint=0;
     bool turnBehind=false;
+    int length=0,spring=0;
 };
 struct Motion {
     Name name;
@@ -70,6 +81,11 @@ struct Project {
     void randomize(uint32_t seed);
     void variant(int index,Pixel color);
     void kit();
+    void rigSample();
+    Key sample(int layer,int clip,int frame,int dir) const;
+    BonePose pose(int layer,int clip,int frame,int dir,int level=0) const;
+    void ik(int layer,int m,int f,int d,int x,int y,bool elbowUp);
+    void render(Image& out,int layer,int m,int f,int d) const;
     std::pair<int,int> offset(int layer,int m,int f,int dir) const;
     int findId(int uid) const;
     Name title;
@@ -89,7 +105,8 @@ struct Project {
     void tween(int layer, int clip, int dir);
 };
 inline Cel& cel(Project& p,int l,int m,int f,int d) { return p.layers[l].clips[m][f*directions+d]; }
-void composite(Image&, const Image&, int, int, const Layer&);
+Image dissolve(const Image&,const Image&,int amount);
+void composite(Image&, const Image&, int, int, const Layer&,int opacity=-1);
 Project blank(int w, int h, int frames=8);
 Project example();
 void save(const Project&, const Path&);

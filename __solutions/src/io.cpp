@@ -49,7 +49,7 @@ Image readImage(const Path& path) {
 }
 
 static constexpr uint32_t legacy=0x31574c43, signature=0x32574c43;
-static constexpr int format=12;
+static constexpr int format=13;
 static constexpr size_t artBudget=128u*1024*1024; // pixels
 void save(const Project& p,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
@@ -94,6 +94,15 @@ void save(const Project& p,const Path& path) {
         for(auto& look:p.looks) {
             name(look.name); word(uint32_t(look.parts.size()));
             for(auto& part:look.parts) {word(part.uid);word(part.tint);word(part.visible);}
+        }
+        for(auto& l:p.layers) {
+            word(l.length); word(l.spring);
+            for(auto& t:l.clips) for(auto& c:t) {
+                auto& k=c.key; word(k.on);
+                if(k.on) {
+                    word(k.angle);word(k.scale);word(k.opacity);word(k.dx);word(k.dy);word(k.bend);word(k.curve);
+                }
+            }
         }
         word(~signature);
         out.close(); require(out.good(),"Project write failed. Check free space.");
@@ -168,6 +177,17 @@ Project load(const Path& path) {
                 look.name=name(); look.parts.resize(bounded(0,maxLayers));
                 for(auto& part:look.parts) {
                     part.uid=bounded(1,p.nextId-1);part.tint=word();part.visible=bounded(0,1)!=0;
+                }
+            }
+        }
+        if(version>=13) for(auto& l:p.layers) {
+            l.length=bounded(0,1024); l.spring=bounded(0,90);
+            for(auto& t:l.clips) for(auto& c:t) {
+                auto& k=c.key;
+                k.on=bounded(0,1)!=0;
+                if(k.on) {
+                    k.angle=bounded(-3600,3600); k.scale=bounded(1,800); k.opacity=bounded(0,100);
+                    k.dx=bounded(-4096,4096); k.dy=bounded(-4096,4096); k.bend=bounded(-512,512); k.curve=bounded(-100,100);
                 }
             }
         }

@@ -116,11 +116,7 @@ Image Project::compose(int clip,int frame,int dir,Preview mode,int selected) con
         if (mode==Preview::Solo && i!=selected) continue;
         if (mode==Preview::Pair && i && i!=selected) continue;
         if (mode==Preview::Base && i) continue;
-        auto& c=l.clips.at(clip).at(frame*directions+dir);
-        if(c.art) {
-            auto [x,y]=offset(i,clip,frame,dir);
-            composite(out,*c.art,x,y,l);
-        }
+        if(l.clips.at(clip).at(frame*directions+dir).art) render(out,i,clip,frame,dir);
     }
     return out;
 }

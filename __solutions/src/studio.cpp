@@ -23,7 +23,7 @@ bool Editor::protectedEdit(int cmd) {
     if(!doc.track().locked) return false;
     switch(cmd) {
     case Opacity:case Surface:case Clear:case Mirror:case Paste:case Replace:
-    case DelLayer:case Reset:case Tween:case Link:
+    case Joint:case Spring:case AnimateKey:case DeleteKey:case IK:case DelLayer:case Reset:case Tween:case Link:
         message(L"Unlock the layer to edit"); return true;
     }
     return false;
@@ -38,6 +38,15 @@ struct Menu {
 void Editor::buildMenu(HMENU m,int kind) {
     Menu ui{m};
     auto& l=doc.track();
+    if(kind==Studio || kind==FrameMenu) ui.add(Rig,L"Rig and animation…");
+    if(kind==Rig) {
+        ui.add(AnimateKey,L"Set transform key…");ui.add(DeleteKey,L"Remove key",false,doc.current().key.on);
+        ui.add(Graph,L"Curve editor",graph);ui.add(Mix,L"Crossfade on motion switch",mix);
+        ui.gap();ui.add(Bones,L"Show bones and pivots",bones);
+        ui.add(Joint,L"Bone length…");ui.add(Pin,L"Edit pivot…");ui.add(ParentLayer,L"Parent bone…");
+        ui.add(IK,L"Reach target with two bones…");ui.add(SwitchElbow,L"Reverse elbow",elbowUp);
+        ui.add(Spring,L"Damped secondary motion…");ui.gap();ui.add(Wings,L"Add example wing rig");
+    }
     if(kind==Closet || kind==ParentLayer) {
         auto& project=doc.p;
         if(kind==ParentLayer) {
@@ -93,6 +102,40 @@ void Editor::studio(int cmd) {
         edit([&]{l.parent=dest<0?0:p.layers.at(dest).uid;}); return;
     }
     switch(cmd) {
+    case Rig:menu(cmd);break;
+    case Bones:bones=!bones;view=0;break;
+    case Mix:mix=!mix;blendUntil=0;break;
+    case Graph:graph=!graph;view=0;pause();break;
+    case SwitchElbow:elbowUp=!elbowUp;break;
+    case Wings:edit([&]{p.rigSample();doc.layer=int(p.layers.size())-1;});bones=true;reveal();break;
+    case Joint:case Spring:{
+        int& target=cmd==Joint?l.length:l.spring;
+        Name s=prompt(hwnd,cmd==Joint?L"Bone length":L"Secondary motion",cmd==Joint?L"Pixels from pivot to tip (0–1024)":L"Spring amplitude (0–90 degrees)",num(target));
+        if(s.empty()) break;
+        int v=0;std::wistringstream in(s);require((in>>v)&&v>=0&&v<=(cmd==Joint?1024:90),"Value out of range.");
+        edit([&]{target=v;});bones=true;break;
+    }
+    case IK: {
+        pause();
+        auto s=prompt(hwnd,L"Two-bone IK",L"Target X   Y, in canvas pixels",num(p.w/2)+L" "+num(p.h/2));
+        if(s.empty()) break;
+        std::wistringstream in(s); int x=0,y=0; require(bool(in>>x>>y),"Enter X and Y.");
+        edit([&]{p.ik(doc.layer,doc.motion,doc.frame,doc.dir,x,y,elbowUp);});bones=true;break;
+    }
+    case DeleteKey:edit([&]{doc.current().key={};});break;
+    case AnimateKey:{
+        pause();
+        auto k=p.sample(doc.layer,doc.motion,doc.frame,doc.dir);
+        auto s=prompt(hwnd,L"Transform key",L"Degrees  Scale%  Alpha%  X  Y  Bend  Ease",
+            num(k.angle)+L" "+num(k.scale)+L" "+num(k.opacity)+L" "+num(k.dx)+L" "+num(k.dy)+L" "+num(k.bend)+L" "+num(k.curve));
+        if(s.empty())break;
+        std::wistringstream in(s);
+        require((in>>k.angle>>k.scale>>k.opacity>>k.dx>>k.dy>>k.bend>>k.curve) &&
+            abs(double(k.angle))<=3600 && k.scale>0 && k.scale<=800 && k.opacity>=0 && k.opacity<=100 &&
+            abs(double(k.dx))<=4096 && abs(double(k.dy))<=4096 && abs(double(k.bend))<=512 && abs(double(k.curve))<=100,
+            "Check key ranges. Scale 1–800, alpha 0–100, bend +/-512 and ease +/-100.");
+        k.on=true;edit([&]{doc.current().key=k;});break;
+    }
     case Closet:case ParentLayer:menu(cmd);break;
     case Slot:case SaveLook:{
         auto s=prompt(hwnd,cmd==Slot?L"Equipment slot":L"Save outfit",

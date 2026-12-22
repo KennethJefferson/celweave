@@ -35,7 +35,8 @@ struct Viewport:Canvas {
         action({L+118,11,34,32},Undo,undo,L"Undo  ·  Ctrl Z",false,!e.past.empty());
         action({L+154,11,34,32},Redo,redo,L"Redo  ·  Ctrl Y",false,!e.future.empty());
         button({L+198,11,75,32},Studio,L"Studio",false,L"Compositing and workspace tools");
-        int start=L+276;
+        button({L+275,11,49,32},Rig,L"Rig",e.bones,L"Keys, curves and bones");
+        int start=L+330;
         label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
         action({w-285,11,32,32},Help,0xe897,L"Keyboard shortcuts  ·  F1");
         rect({w-240,10,92,34},surface,7,border);
@@ -203,7 +204,21 @@ void Viewport::viewport() {
             for(auto& pixel:ghost.px) pixel=((pixel>>26)<<24)|0x86b9ff;
             sprite(ghost,e.art);
         }
-        sprite(e.preview(d.frame,d.dir),e.art);
+        auto now=GetTickCount64();
+        if(now<e.blendUntil && e.oldMotion<int(p.motions.size()) && e.oldFrame<p.motions[e.oldMotion].count)
+            sprite(dissolve(p.compose(e.oldMotion,e.oldFrame,d.dir,e.mode,d.layer),e.preview(d.frame,d.dir),
+                255-int((e.blendUntil-now)*255/220)),e.art);
+        else sprite(e.preview(d.frame,d.dir),e.art);
+        if(e.bones) for(int i=0;i<int(p.layers.size());i++) {
+            auto& item=p.layers[i];
+            if(!item.length && i!=d.layer) continue;
+            auto b=p.pose(i,d.motion,d.frame,d.dir);
+            int ax=xx+int((b.x+.5)*scale),ay=yy+int((b.y+.5)*scale);
+            int bx=xx+int((b.endX(item.length)+.5)*scale),by=yy+int((b.endY(item.length)+.5)*scale);
+            Pixel tint=i==d.layer?teal:0xffffc153;
+            line(ax,ay,bx,by,field,5);line(ax,ay,bx,by,tint,2);
+            rect({ax-5,ay-5,11,11},field,5,tint);rect({bx-3,by-3,7,7},tint,3);
+        }
         if(e.lines && scale>=3) {
             for(int i=1;i<p.w;i++) line(xx+i*dw/p.w,yy,xx+i*dw/p.w,yy+dh,0x54121620);
             for(int j=1;j<p.h;j++) line(xx,yy+j*dh/p.h,xx+dw,yy+j*dh/p.h,0x54121620);
@@ -228,6 +243,22 @@ void Viewport::viewport() {
             if(on || e.hover==Direction+map[i]) rect(b,on?teal:lift,5);
             label(b,Name(1,arrows[i]),on?deep:text,18,0,1);
             add(b,Direction+map[i],compass[map[i]]);
+        }
+        if(e.graph) {
+            int u=L+66,v=time-139;
+            rect({u,v,187,102},field,8,border);
+            auto k=p.sample(d.layer,d.motion,d.frame,d.dir);
+            label({u+10,v,165,24},L"Ease   "+num(k.curve)+L"    ·    drag ↕",text,12,1);
+            Rect plot{u+12,v+30,162,60};
+            e.curveBox=plot;
+            for(int i=0;i<5;i++) line(plot.x,plot.y+i*15,plot.x+plot.w,plot.y+i*15,border);
+            int prevY=plot.y+60;
+            for(int i=1;i<=81;i++) {
+                double t=i/81.;
+                int curveY=plot.y+60-int(60*(t+.01*k.curve*t*(1-t)));
+                line(plot.x+2*i-2,prevY,plot.x+2*i,curveY,teal,2);prevY=curveY;
+            }
+            add(plot,CurvePoint,L"Drag to set outgoing ease");
         }
         Name info=dimensions(p.w,p.h)+L" px    /    "+compass[d.dir];
         rect({L+12,time-34,184,25},0xee111318,5);
@@ -277,6 +308,7 @@ void Viewport::timeline() {
         int off=b<78?0:4;
         sprite(e.preview(i,d.dir),{r.x+off,r.y+6,r.w-2*off,r.h-8});
         label({r.x+6,r.y+3,22,14},num(i+1),on?teal:muted,11,1);
+        if(d.track().clips[d.motion][i*8+d.dir].key.on) label({r.x+5,r.y+r.h-23,16,20},L"◆",0xffffbd59,12);
         if(d.track().clips[d.motion][i*8+d.dir].link) icon({r.x+r.w-22,r.y+4,18,16},0xe71b,teal,12);
         if(e.active>=SetFrame && e.active<SetLayer && e.hover==SetFrame+i) rect({r.x,r.y,3,r.h},teal);
         if(on) rect({r.x+7,r.y+r.h-3,r.w-14,3},teal,1);

@@ -11,3 +11,7 @@ Adds adjustable panels, frame drag ordering, shared cel artwork, layer locks and
 ## 1.2 • 2026-12-22
 
 The Wardrobe menu now saves looks, swaps slot contents, pins items, adjusts depth and generates a mix-and-match accessory kit. Verified all three suites, including inherited motion, stable outfit IDs, seeded variation and persistence.
+
+## 1.3 • 2026-12-22
+
+Adds parented layer bones, two-bone IK, transform keys, an editable easing curve, row deformation, damped swing, viewport motion crossfades and a sample wing rig. Three test suites passed including target reach, easing, on-canvas curve editing and undo.

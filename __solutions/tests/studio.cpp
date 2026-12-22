@@ -37,5 +37,17 @@ int main() try {
     CHECK(kite.offset(9,0,0,1).first==off.first+4);
     kite.randomize(123); save(kite,L"royal.celw");
     CHECK(load(L"royal.celw").sheet(0).px==kite.sheet(0).px);
+    auto arm=blank(64,64,5); arm.addLayer(L"Child");
+    arm.layers[0].length=20;arm.layers[1].length=20;arm.layers[1].parent=arm.layers[0].uid;
+    arm.ik(1,0,0,0,20,20,false);
+    auto pose=arm.pose(1,0,0,0);
+    CHECK(abs(pose.endX(20)-20)<.001 && abs(pose.endY(20)-20)<.001);
+    auto& key=cel(arm,0,0,4,0).key; key.on=true;key.angle=80;
+    CHECK(arm.sample(0,0,2,0).angle==40);
+    cel(arm,0,0,0,0).key.curve=100;CHECK(arm.sample(0,0,2,0).angle==60);
+    kite=example(); kite.rigSample(); kite.layers.back().spring=20;
+    CHECK(kite.sheet(0).px!=original);
+    save(kite,L"wing.celw");CHECK(load(L"wing.celw").sheet(0).px==kite.sheet(0).px);
+    CHECK(dissolve(p.sheet(0),p.sheet(0),128).px==p.sheet(0).px);
     std::cout<<"PASS production workflows\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

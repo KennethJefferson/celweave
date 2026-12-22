@@ -114,6 +114,11 @@ int main() try {
     auto from=locate(SetFrame),to=locate(SetFrame+2);
     e.press(from.cx(),from.cy(),1); e.move(to.cx(),to.cy()); e.release();
     CHECK(e.doc.frame==2 && e.doc.p.compose(0,2,1).px==prev);
+    e.newDoc(example());e.execute(Wings);e.execute(Graph);
+    capture(e,px(1400),px(880),L"rig.png");
+    auto plot=locate(CurvePoint); e.press(plot.cx(),plot.y+2,1);e.release();
+    CHECK(e.doc.current().key.on && e.doc.current().key.curve>80);
+    e.execute(Undo); CHECK(e.doc.current().key.curve==70);
     DestroyWindow(hwnd);
     std::cout<<"PASS live layering, navigation, movement, drawing, undo, save, reopen and import\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

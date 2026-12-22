@@ -36,11 +36,12 @@ static Pixel blendPixel(Pixel src,Pixel dst,const Effects& fx,int opacity) {
     }
     return over(value,dst,opacity);
 }
-void composite(Image& out,const Image& art,int x,int y,const Layer& l) {
+void composite(Image& out,const Image& art,int x,int y,const Layer& l,int opacity) {
     auto& fx=l.fx;
+    if(opacity<0) opacity=l.alpha;
     int radius=std::max(fx.glow,fx.outline);
     if(!l.tint && !radius && !fx.shadow && !fx.brightness && !fx.clip && !fx.blend) {
-        draw(out,art,x,y,l.alpha); return;
+        draw(out,art,x,y,opacity); return;
     }
     // Generate the halo from the original alpha, never from a partially rendered effect.
     for(int j=0;j<out.h;++j) for(int i=0;i<out.w;++i) {
@@ -58,7 +59,7 @@ void composite(Image& out,const Image& art,int x,int y,const Layer& l) {
         if((src>>24)<255) {
             if(fx.shadow) {
                 Pixel a=art.get(i-x-fx.shadow,j-y-fx.shadow)>>24;
-                if(a) dst=over(((a/2)<<24)|0x090922,dst,l.alpha);
+                if(a) dst=over(((a/2)<<24)|0x090922,dst,opacity);
             }
             if(radius) {
                 int alpha=0,edge=0;
@@ -68,11 +69,11 @@ void composite(Image& out,const Image& art,int x,int y,const Layer& l) {
                     if(dist<=fx.outline) edge=std::max(edge,a);
                     if(dist<=fx.glow) alpha=std::max(alpha,a*(fx.glow+1-dist)/(fx.glow+1));
                 }
-                if(fx.glow && alpha) dst=over((Pixel(alpha/2)<<24)|0x84fcec,dst,l.alpha);
-                if(fx.outline && edge) dst=over((Pixel(edge)<<24)|0x151123,dst,l.alpha);
+                if(fx.glow && alpha) dst=over((Pixel(alpha/2)<<24)|0x84fcec,dst,opacity);
+                if(fx.outline && edge) dst=over((Pixel(edge)<<24)|0x151123,dst,opacity);
             }
         }
-        if(src>>24) dst=blendPixel(src,dst,fx,l.alpha);
+        if(src>>24) dst=blendPixel(src,dst,fx,opacity);
     }
 }
 }

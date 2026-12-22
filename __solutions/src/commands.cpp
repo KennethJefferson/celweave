@@ -79,7 +79,7 @@ void Editor::reveal() {
     clipScroll=doc.motion;
 }
 void Editor::newDoc(Project p,Path path) {
-    clearBackup();
+    clearBackup(); blendUntil=0; graph=false; bones=false;
     doc={std::move(p)};
     doc.layer=int(doc.p.layers.size())-1;
     doc.version=saved=++serial;
@@ -206,7 +206,11 @@ void Editor::execute(int id) {
     else if(id>=View) view=id-View;
     else if(id>=Mode) mode=id==Mode?Preview::Base:id==Mode+1?Preview::Pair:Preview::Outfit;
     else if(id>=Direction) doc.dir=id-Direction;
-    else if(id>=SetMotion) { doc.motion=id-SetMotion; doc.frame=0; lastTick=GetTickCount64(); subframe=0; }
+    else if(id>=SetMotion) {
+        if(playing && mix && id-SetMotion!=doc.motion) {
+            oldMotion=doc.motion;oldFrame=doc.frame;blendUntil=GetTickCount64()+220;
+        }
+        doc.motion=id-SetMotion; doc.frame=0; lastTick=GetTickCount64(); subframe=0; }
     else if(id>=Toggle) {
         auto& track=p.layers.at(id-Toggle); edit([&]{p.equip(id-Toggle,!track.visible);});
         mode=Preview::Outfit;

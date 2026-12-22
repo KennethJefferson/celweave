@@ -29,7 +29,8 @@ enum StudioCmd {
     Studio=3000, FX, Lock, Group, GroupEye, ClipBelow, Outline, Shadow, Glow, Brightness,
     ClearFX, Link, ResizeLibrary, ResizeInspector, ResizeTimeline, ResetLayout, Recover, AutoSave,
     Blend=3100, Closet=3200,Slot, Pin, ParentLayer, Depth, AutoDepth, SaveLook,
-    Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400
+    Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400,
+    Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, CurvePoint=3600
 };
 Name prompt(HWND owner,Name title,Name label,Name value=L"");
 Path home();
@@ -68,6 +69,10 @@ struct Editor {
     uint64_t cacheVer=~0ull;
     int cacheLayer=-1,cacheClip=-1;
     Preview cacheMode=Preview::Base;
+    bool bones=false,elbowUp=false,mix=true,graph=false;
+    int oldMotion=0,oldFrame=0;
+    uint64_t blendUntil=0;
+    Rect curveBox;
     int libraryW=0,inspectorW=0,timelineH=0;
     bool autoSave=true;
     Path recovery;
