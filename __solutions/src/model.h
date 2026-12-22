@@ -1,0 +1,76 @@
+#pragma once
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace cw {
+using Pixel = uint32_t;  // unassociated ARGB, sRGB
+using Path = std::filesystem::path;
+using Name = std::wstring;
+constexpr int directions = 8, maxLayers = 32, maxFrames = 64, maxMotions = 16;
+constexpr size_t maxPixels = 64u * 1024 * 1024;
+inline constexpr const wchar_t* facing[] = {L"S", L"SE", L"E", L"NE", L"N", L"NW", L"W", L"SW"};
+inline constexpr const wchar_t* compass[] = {L"South",L"South east",L"East",L"North east",L"North",L"North west",L"West",L"South west"};
+inline void require(bool valid, const char* msg) {
+    if (!valid) throw std::runtime_error(msg);
+}
+struct Image {
+    int w, h;
+    std::vector<Pixel> px;
+    explicit Image(int width, int height);
+    bool inside(int x, int y) const { return unsigned(x)<unsigned(w) && unsigned(y)<unsigned(h); }
+    Pixel get(int x, int y) const { return inside(x,y) ? px[y*w+x] : 0; }
+    void put(int x, int y, Pixel p) { if (inside(x,y)) px[y*w+x]=p; }
+};
+Pixel over(Pixel front, Pixel back, int opacity=255);
+void draw(Image& dest, const Image& source, int x, int y, int opacity=255);
+void stroke(Image&, int x, int y, int x2, int y2, Pixel, int size=1);
+void fill(Image&, int x, int y, Pixel);
+struct Cel {
+    std::shared_ptr<Image> art;
+    int x=0, y=0;
+    Image& edit(int w,int h);
+};
+using Track = std::vector<Cel>; // frame-major, then facing
+struct Layer {
+    Name name;
+    int alpha=255;
+    bool visible=true;
+    std::vector<Track> clips;
+};
+struct Motion {
+    Name name;
+    int count=8, fps=14;
+};
+enum class Preview { Outfit, Base, Pair, Solo };
+struct Project {
+    Name title;
+    int w=128, h=128;
+    std::vector<Motion> motions;
+    std::vector<Layer> layers; // base at index 0
+    void addLayer(Name);
+    void addClip(Motion, int copy=-1);
+    void changeFrame(int clip,int frame,int delta,bool duplicate=false);
+    void swapFrame(int clip,int a,int b);
+    Image compose(int clip, int frame, int dir, Preview mode=Preview::Outfit, int selected=0) const;
+    Image sheet(int clip, int dir=-1, int solo=-1) const;
+    void importLayer(const Image& src, Name name, int clip, int dir);
+};
+inline Cel& cel(Project& p,int l,int m,int f,int d) { return p.layers[l].clips[m][f*directions+d]; }
+Project blank(int w, int h, int frames=8);
+Project example();
+void save(const Project&, const Path&);
+Project load(const Path&);
+void png(const Image&, const Path&);
+Image readImage(const Path&);
+struct Imaging {
+    uintptr_t token=0;
+    Imaging();
+    ~Imaging();
+    Imaging(const Imaging&)=delete;
+};
+}
