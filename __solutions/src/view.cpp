@@ -16,10 +16,10 @@ struct Viewport:Canvas {
     Document& d=e.doc;
     Project& p=d.p;
     int w=e.width,h=e.height;
-    int L=(w<1150?190:224);
-    int R=w-(w<1150?252:290);
+    int L=std::min(w-734,e.libraryW?e.libraryW:(w<1150?190:224));
+    int R=w-std::min(w-L-486,e.inspectorW?e.inspectorW:(w<1150?252:290));
     int C=(L+R)/2;
-    int time=h-std::clamp(h/5,136,170);
+    int time=h-std::min(h-478,e.timelineH?e.timelineH:std::clamp(h/5,136,177));
     void header() {
         rect({0,0,w,55},panel);
         rect({0,54,w,1},border);
@@ -34,8 +34,9 @@ struct Viewport:Canvas {
         button({L+61,11,52,32},EditMenu,L"Edit");
         action({L+118,11,34,32},Undo,undo,L"Undo  ·  Ctrl Z",false,!e.past.empty());
         action({L+154,11,34,32},Redo,redo,L"Redo  ·  Ctrl Y",false,!e.future.empty());
-        int start=L+200;
-        label({start,0,w-350-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
+        button({L+198,11,75,32},Studio,L"Studio",false,L"Compositing and workspace tools");
+        int start=L+276;
+        label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
         action({w-285,11,32,32},Help,0xe897,L"Keyboard shortcuts  ·  F1");
         rect({w-240,10,92,34},surface,7,border);
         button({w-240,10,92,34},Save,L"Save",false,L"Save project  ·  Ctrl S",saveGlyph);
@@ -98,6 +99,7 @@ struct Viewport:Canvas {
         rect({R,55,w-R,h-55},panel);
         rect({R,55,1,h-55},border);
         label({x,64,r-80,36},L"Wardrobe",text,17,1);
+        button({w-137,66,48,32},FX,L"FX",false,L"Layer effects");
         action({w-84,66,32,32},Import,importGlyph,L"Import PNG layer  ·  Ctrl I");
         action({w-48,66,32,32},NewLayer,plus,L"Add a blank layer");
         segments({x,109,r,35},Mode,{L"Base",L"+ Item",L"Outfit"},e.mode==Preview::Base?0:e.mode==Preview::Pair?1:2);
@@ -118,7 +120,10 @@ struct Viewport:Canvas {
             rect({x+2,y+5,size,size},field,5);
             const auto& cel=item.clips[d.motion][d.frame*8+d.dir];
             if(cel.art) sprite(*cel.art,{x+5,y+8,size-6,size-6},true);
-            label({x+size+13,y,r-size-50,b.h},item.name,!item.visible?soft:on?teal:text,13,1);
+            bool info=item.locked||!item.group.empty()||item.fx.blend||item.fx.clip;
+            label({x+size+13,y,r-size-50,b.h-(info?13:0)},item.name,!item.visible?soft:on?teal:text,13,1);
+            if(info) label({x+size+13,y+b.h-20,r-size-50,16},
+                (item.locked?Name(L"Locked   "):L"")+(item.fx.blend?L"FX   ":L"")+(item.fx.clip?L"Clip   ":L"")+item.group,muted,11);
             add(b,SetLayer+l,item.name);
             action({w-47,b.cy()-15,30,30},Toggle+l,item.visible?eye:hidden,
                    (item.visible?L"Hide ":L"Show ")+item.name,item.visible && on);
@@ -272,11 +277,17 @@ void Viewport::timeline() {
         int off=b<78?0:4;
         sprite(e.preview(i,d.dir),{r.x+off,r.y+6,r.w-2*off,r.h-8});
         label({r.x+6,r.y+3,22,14},num(i+1),on?teal:muted,11,1);
+        if(d.track().clips[d.motion][i*8+d.dir].link) icon({r.x+r.w-22,r.y+4,18,16},0xe71b,teal,12);
+        if(e.active>=SetFrame && e.active<SetLayer && e.hover==SetFrame+i) rect({r.x,r.y,3,r.h},teal);
         if(on) rect({r.x+7,r.y+r.h-3,r.w-14,3},teal,1);
         add(r,SetFrame+i,L"Frame "+num(i+1));
     }
 }
 void Viewport::overlays() {
+    add({L-3,55,6,h-55},ResizeLibrary,L"Resize library");
+    add({R-3,55,6,h-55},ResizeInspector,L"Resize inspector");
+    add({L,time-4,R-L,8},ResizeTimeline,L"Resize timeline");
+    rect({C-20,time-1,40,3},e.hover==ResizeTimeline?teal:soft,1);
     if(e.keyboard) for(auto& i:e.hot) if(i.id==e.focus)
         rect(i.box,0x1165e3c2,5,teal);
     if(!e.notice.empty()) {

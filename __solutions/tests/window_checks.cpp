@@ -100,6 +100,20 @@ int main() try {
     CHECK(!e.doc.current().art);
     e.pause();
     capture(e,px(1000),px(680),L"blank.png");
+    click(Play);
+    e.execute(Lock); auto version=e.doc.version;
+    e.execute(Clear); CHECK(e.doc.version==version);
+    e.execute(Lock); e.execute(Shadow); e.execute(Blend+2);
+    CHECK(e.doc.track().fx.shadow && e.doc.track().fx.blend==2);
+    e.backup(); auto recovered=e.recovery;
+    CHECK(load(recovered).layers[0].fx.blend==2); e.clearBackup();
+    CHECK(!std::filesystem::exists(recovered));
+    e.newDoc(example());
+    capture(e,px(1260),px(792),L"studio11.png");
+    auto prev=e.doc.p.compose(0,0,1).px;
+    auto from=locate(SetFrame),to=locate(SetFrame+2);
+    e.press(from.cx(),from.cy(),1); e.move(to.cx(),to.cy()); e.release();
+    CHECK(e.doc.frame==2 && e.doc.p.compose(0,2,1).px==prev);
     DestroyWindow(hwnd);
     std::cout<<"PASS live layering, navigation, movement, drawing, undo, save, reopen and import\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

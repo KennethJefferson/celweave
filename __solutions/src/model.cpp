@@ -87,7 +87,10 @@ void Project::changeFrame(int clip,int frame,int delta,bool duplicate) {
         if (delta<0) t.erase(it,it+directions);
         else {
             Track add(directions);
-            if (duplicate) std::copy_n(it,directions,add.begin());
+            if (duplicate) {
+                std::copy_n(it,directions,add.begin());
+                for(auto& c:add) c.link=0;
+            }
             t.insert(it+directions,add.begin(),add.end());
         }
     }
@@ -106,7 +109,7 @@ Image Project::compose(int clip,int frame,int dir,Preview mode,int selected) con
         if (mode==Preview::Pair && i && i!=selected) continue;
         if (mode==Preview::Base && i) continue;
         auto& c=l.clips.at(clip).at(frame*directions+dir);
-        if (c.art) draw(out,*c.art,c.x,c.y,l.alpha);
+        if (c.art) composite(out,*c.art,c.x,c.y,l);
     }
     return out;
 }

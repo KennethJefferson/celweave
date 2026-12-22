@@ -33,14 +33,22 @@ void fill(Image&, int x, int y, Pixel);
 struct Cel {
     std::shared_ptr<Image> art;
     int x=0, y=0;
+    int link=0;
     Image& edit(int w,int h);
 };
 using Track = std::vector<Cel>; // frame-major, then facing
+struct Effects {
+    int blend=0, outline=0, shadow=0, glow=0, brightness=0;
+    bool clip=false;
+};
 struct Layer {
     Name name;
     int alpha=255;
     bool visible=true;
     std::vector<Track> clips;
+    Effects fx;
+    bool locked=false;
+    Name group;
 };
 struct Motion {
     Name name;
@@ -52,6 +60,8 @@ struct Project {
     int w=128, h=128;
     std::vector<Motion> motions;
     std::vector<Layer> layers; // base at index 0
+    void linkFrames(int layer,int clip,int frame,int dir);
+    void propagate(int layer,int clip,int frame,int dir);
     void addLayer(Name);
     void addClip(Motion, int copy=-1);
     void changeFrame(int clip,int frame,int delta,bool duplicate=false);
@@ -63,6 +73,7 @@ struct Project {
     void tween(int layer, int clip, int dir);
 };
 inline Cel& cel(Project& p,int l,int m,int f,int d) { return p.layers[l].clips[m][f*directions+d]; }
+void composite(Image&, const Image&, int, int, const Layer&);
 Project blank(int w, int h, int frames=8);
 Project example();
 void save(const Project&, const Path&);

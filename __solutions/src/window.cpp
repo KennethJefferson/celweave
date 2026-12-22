@@ -50,7 +50,9 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
         case WM_SETCURSOR:
             if(LOWORD(lp)==HTCLIENT) {
                 auto cursor=IDC_ARROW;
-                if(e->active==Center) cursor=IDC_SIZEALL;
+                if(e->hover==ResizeLibrary || e->hover==ResizeInspector) cursor=IDC_SIZEWE;
+                else if(e->hover==ResizeTimeline) cursor=IDC_SIZENS;
+                else if(e->active==Center) cursor=IDC_SIZEALL;
                 else if(e->hover==Surface) cursor=e->tool==Move||e->tool==Pan?IDC_SIZEALL:IDC_CROSS;
                 else if(e->hover) cursor=IDC_HAND;
                 SetCursor(LoadCursorW(nullptr,cursor)); return TRUE;
@@ -78,7 +80,7 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
             else e->importFile(file);
             return 0;
         }
-        case WM_CLOSE:if(e->mayClose()) DestroyWindow(window);return 0;
+        case WM_CLOSE:if(e->mayClose()) { e->clearBackup(); DestroyWindow(window); }return 0;
         case WM_DESTROY:KillTimer(window,1); PostQuitMessage(0);return 0;
         }
     } catch(const std::exception& err) {

@@ -51,6 +51,7 @@ Path browse(HWND owner,bool output,bool image,Name initial=L"",bool animated=fal
     return path;
 }
 }
+Name prompt(HWND owner,Name title,Name label,Name value) { return ask(owner,title,label,value); }
 void Editor::syncTitle() {
     Name title=(saved==doc.version?L"":L"* ")+(file.empty()?doc.p.title:file.filename().wstring())+L"  —  CelWeave";
     SetWindowTextW(hwnd,title.c_str());
@@ -78,6 +79,7 @@ void Editor::reveal() {
     clipScroll=doc.motion;
 }
 void Editor::newDoc(Project p,Path path) {
+    clearBackup();
     doc={std::move(p)};
     doc.layer=int(doc.p.layers.size())-1;
     doc.version=saved=++serial;
@@ -91,7 +93,7 @@ void Editor::newDoc(Project p,Path path) {
 bool Editor::write(bool as) {
     Path dest=as||file.empty()?browse(hwnd,true,false,doc.p.title+L".celw"):file;
     if(dest.empty()) return false;
-    save(doc.p,dest); file=dest; saved=doc.version;
+    save(doc.p,dest); clearBackup(); file=dest; saved=doc.version;
     syncTitle(); message(L"Project saved"); return true;
 }
 bool Editor::mayClose() {
@@ -104,6 +106,7 @@ void Editor::openFile(const Path& path) {
     if(mayClose()) newDoc(std::move(p),path);
 }
 void Editor::importFile(const Path& path,bool replace) {
+    if(replace && protectedEdit(Replace)) return;
     auto im=readImage(path);
     edit([&]{
         if(replace) {
@@ -164,6 +167,7 @@ void Editor::menu(int kind) {
     case BrushSize:
         for(int i:{1,2,3,4,6,8,12,16}) add(1200+i,num(i)+L" px"); break;
     }
+    buildMenu(m,kind);
     POINT pt; GetCursorPos(&pt);
     if(keyboard) for(auto& a:hot) if(a.id==focus) {
         pt={LONG(a.box.x*dpi),LONG((a.box.y+a.box.h)*dpi)}; ClientToScreen(hwnd,&pt);
@@ -173,6 +177,8 @@ void Editor::menu(int kind) {
     if(choice) execute(choice);
 }
 void Editor::execute(int id) {
+    if(protectedEdit(id)) return;
+    if(id>=Studio) { studio(id); redraw(); return; }
     auto& p=doc.p;
     auto& m=doc.clip();
     int l=doc.layer;
@@ -324,7 +330,7 @@ void Editor::execute(int id) {
     case Paste:
         if(clipboard) {
             require(copyW==p.w&&copyH==p.h,"Copied cel has a different canvas size.");
-            pause(); edit([&]{doc.current()=*clipboard;});
+            pause(); edit([&]{doc.current()=*clipboard; doc.current().link=0;});
         }
         break;
     case Clear: pause(); edit([&]{doc.current()={};}); break;
@@ -333,6 +339,7 @@ void Editor::execute(int id) {
             auto& c=doc.current();
             auto& img=c.edit(p.w,p.h); c.x=-c.x;
             for(int y=0;y<p.h;y++) std::reverse(img.px.begin()+y*p.w,img.px.begin()+(y+1)*p.w);
+            p.propagate(l,doc.motion,doc.frame,doc.dir);
         }); break;
     case Reset: edit([&]{adjust(0,0);}); break;
     case Tween:

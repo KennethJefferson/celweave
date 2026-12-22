@@ -6,3 +6,4 @@ Build the public demo's animation workflow with original code and artwork. Use t
 
 - 2026-12-22 — User requested native x64 C/C++ and authorized direct local implementation, testing and commits only. CelWeave is the working name. No remote or crew work.
 - 2026-12-22 — Model each clip as editable raster layers with one cel per facing and time. Export from the preview compositor. No chargeable services.
+- 2026-12-22 — Continue the native source project directly through 1.1, 1.2, 1.3, 1.4, 1.5 and 2.0 in order. Build, verify and commit locally at each stage. Leave 1.0 available. No GitHub operations, paid models or cloud upload.

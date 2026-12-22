@@ -13,6 +13,10 @@ void Editor::step(int n) {
 }
 void Editor::tick() {
     auto now=GetTickCount64();
+    if(autoSave && !active && doc.version!=saved && backedUp!=doc.version && now>=due) {
+        due=now+30000;
+        try { backup(); } catch(...) { message(L"Recovery save failed · check folder access"); }
+    }
     if(!notice.empty() && now>=toastUntil) { notice.clear(); redraw(); }
     if(hover && now-hoverSince>550 && now-hoverSince<600 && !playing) redraw();
     if(!playing || IsIconic(hwnd)) { lastTick=now; subframe=0; return; }
@@ -43,6 +47,7 @@ void Editor::mark(int x,int y) {
         Image& im=c.edit(doc.p.w,doc.p.h);
         if(tool==Bucket) fill(im,tx,ty,ink);
         else stroke(im,lastX-c.x,lastY-c.y,tx,ty,tool==Eraser?0:ink,brush);
+        doc.p.propagate(doc.layer,doc.motion,doc.frame,doc.dir);
     }
     cacheVer=~0ull;
     lastX=x; lastY=y; redraw();
@@ -58,10 +63,17 @@ void Editor::press(int x,int y,int button) {
         else if(id==Surface) menu(EditMenu);
         return;
     }
+    if(button==1 && id>=SetFrame && id<SetLayer) {
+        execute(id); active=id; SetCapture(hwnd); return;
+    }
+    if(button==1 && id>=ResizeLibrary && id<=ResizeTimeline) {
+        active=id; SetCapture(hwnd); return;
+    }
     if(id==Surface && (button==3 || tool==Pan)) {
         active=Center; dragX=x-panX; dragY=y-panY;
     } else if(button!=1) return;
     else if(id==Opacity) {
+        if(protectedEdit(Opacity)) return;
         commit(); active=Opacity;
     } else if(id==Surface && art.has(x,y)) {
         pause();
@@ -72,6 +84,7 @@ void Editor::press(int x,int y,int button) {
             if(color>>24) { ink=color|0xff000000; tool=Pen; }
             redraw(); return;
         }
+        if(protectedEdit(Surface)) return;
         if(!doc.track().visible || (mode==Preview::Base && doc.layer!=0)) {
             message(L"Show the selected layer first"); return;
         }
@@ -87,7 +100,10 @@ void Editor::move(int x,int y) {
     keyboard=false; mx=x; my=y;
     int id=hit(x,y);
     if(id!=hover) { hover=id; hoverSince=GetTickCount64(); redraw(); }
-    if(active==Center) {
+    if(active==ResizeLibrary) { libraryW=std::clamp(x,182,320); redraw(); }
+    else if(active==ResizeInspector) { inspectorW=std::clamp(width-x,248,390); redraw(); }
+    else if(active==ResizeTimeline) { timelineH=std::clamp(height-y,136,316); redraw(); }
+    else if(active==Center) {
         panX=x-dragX; panY=y-dragY; redraw();
     } else if(active==Opacity) {
         doc.track().alpha=std::clamp((x-opacity.x)*255/(opacity.w-1),0,255);
@@ -102,7 +118,15 @@ void Editor::move(int x,int y) {
     }
 }
 void Editor::release() {
+    int source=active, dest=hit(mx,my);
     active=No;
+    if(source>=SetFrame && source<SetLayer && dest>=SetFrame && dest<SetLayer && dest!=source) {
+        int from=source-SetFrame,to=dest-SetFrame,stepBy=to>from?1:-1;
+        if(std::max(from,to)<doc.clip().count) edit([&]{
+            for(int i=from;i!=to;i+=stepBy) doc.p.swapFrame(doc.motion,i,i+stepBy);
+            doc.frame=to;
+        });
+    }
     if(GetCapture()==hwnd) ReleaseCapture();
 }
 void Editor::scroll(int n) {
@@ -128,6 +152,7 @@ void Editor::keys(int vk) {
     }
     if(vk>='1' && vk<='8') { execute(Direction+vk-'1'); return; }
     if(vk>=VK_LEFT && vk<=VK_DOWN) {
+        if(protectedEdit(Surface)) return;
         int amount=shift?5:1; pause();
         edit([&]{adjust(((vk==VK_RIGHT)-(vk==VK_LEFT))*amount,((vk==VK_DOWN)-(vk==VK_UP))*amount);});
         return;

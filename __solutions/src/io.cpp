@@ -48,7 +48,8 @@ Image readImage(const Path& path) {
     return out;
 }
 
-static constexpr uint32_t signature=0x31574c43; // CLW1
+static constexpr uint32_t legacy=0x31574c43, signature=0x32574c43;
+static constexpr int format=11;
 static constexpr size_t artBudget=128u*1024*1024; // pixels
 void save(const Project& p,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
@@ -78,6 +79,12 @@ void save(const Project& p,const Path& path) {
                 }
             }
         }
+        word(format);
+        for(auto& l:p.layers) {
+            name(l.group); word(l.locked); word(l.fx.blend); word(l.fx.clip);
+            word(l.fx.outline); word(l.fx.shadow); word(l.fx.glow); word(l.fx.brightness);
+            for(auto& t:l.clips) for(auto& c:t) word(c.link);
+        }
         word(~signature);
         out.close(); require(out.good(),"Project write failed. Check free space.");
     });
@@ -98,7 +105,8 @@ Project load(const Path& path) {
         require(in.good() && text.find(L'\0')==Name::npos,"Invalid name.");
         return text;
     };
-    require(word()==signature,"Choose a CelWeave v1 project.");
+    auto magic=word();
+    require(magic==legacy || magic==signature,"Choose a CelWeave project.");
     Project p;
     p.w=bounded(1,512); p.h=bounded(1,512); p.title=name();
     int motions=bounded(1,maxMotions),layers=bounded(1,maxLayers);
@@ -126,7 +134,18 @@ Project load(const Path& path) {
             c.art=images[id];
         }
     }
-    require(word()==~signature && in.peek()==EOF,"Damaged project footer.");
+    if(magic==signature) {
+        int version=bounded(11,format);
+        for(auto& l:p.layers) {
+            l.group=name(); l.locked=bounded(0,1)!=0;
+            l.fx.blend=bounded(0,4); l.fx.clip=bounded(0,1)!=0;
+            l.fx.outline=bounded(0,2); l.fx.shadow=bounded(0,8);
+            l.fx.glow=bounded(0,6); l.fx.brightness=bounded(-100,100);
+            for(auto& t:l.clips) for(auto& c:t) c.link=bounded(0,1024);
+        }
+        (void)version;
+    }
+    require(word()==~magic && in.peek()==EOF,"Damaged project footer.");
     return p;
 }
 }

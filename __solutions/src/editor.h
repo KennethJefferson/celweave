@@ -25,6 +25,13 @@ enum Cmd {
     SetFrame=100, SetLayer=200, Toggle=300, SetMotion=400, Direction=500, Mode=600, View=700,
     Tool=800, Swatch=900, Scope=1000, ChooseFPS=1100, Cell=2000
 };
+enum StudioCmd {
+    Studio=3000, FX, Lock, Group, GroupEye, ClipBelow, Outline, Shadow, Glow, Brightness,
+    ClearFX, Link, ResizeLibrary, ResizeInspector, ResizeTimeline, ResetLayout, Recover, AutoSave,
+    Blend=3100
+};
+Name prompt(HWND owner,Name title,Name label,Name value=L"");
+Path home();
 enum ToolKind { Move, Pen, Eraser, Bucket, Picker, Pan };
 struct Hot { Rect box; int id; Name tip; };
 struct Document {
@@ -60,6 +67,15 @@ struct Editor {
     uint64_t cacheVer=~0ull;
     int cacheLayer=-1,cacheClip=-1;
     Preview cacheMode=Preview::Base;
+    int libraryW=0,inspectorW=0,timelineH=0;
+    bool autoSave=true;
+    Path recovery;
+    uint64_t backedUp=0,due=0;
+    void backup();
+    void clearBackup();
+    void studio(int);
+    void buildMenu(HMENU,int);
+    bool protectedEdit(int cmd);
     void redraw() { InvalidateRect(hwnd,nullptr,FALSE); }
     void message(Name s) { notice=std::move(s); toastUntil=GetTickCount64()+2100; redraw(); }
     void paint(HDC);
