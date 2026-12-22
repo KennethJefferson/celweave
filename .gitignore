@@ -1,0 +1,8 @@
+/__files.ccg/
+/__solutions/build*/
+/__solutions/dist/
+/__solutions/tests/output/
+*.user
+*.suo
+.vs/
+*.cwtmp
