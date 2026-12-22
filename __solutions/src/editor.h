@@ -21,7 +21,7 @@ enum Cmd {
     Play, Prev, Next, Speed, NewFrame, DupFrame, DelFrame, Earlier, Later, FrameMenu,
     NewClip, CopyClip, DelClip, RenameClip, ClipMenu, NewLayer, CopyLayer, DelLayer, RenameLayer,
     Up, Down, LayerMenu, Clear, Copy, Paste, Reset, PickColor, Opacity, Center,
-    ZoomIn, ZoomOut, Fit, Lines, Onion, Surface, Help, BrushSize, Mirror, Quit,
+    ZoomIn, ZoomOut, Fit, Lines, Onion, Surface, Help, BrushSize, Mirror, Quit, Replace, Tween,
     SetFrame=100, SetLayer=200, Toggle=300, SetMotion=400, Direction=500, Mode=600, View=700,
     Tool=800, Swatch=900, Scope=1000, ChooseFPS=1100, Cell=2000
 };
@@ -78,7 +78,7 @@ struct Editor {
     int hit(int x,int y) const;
     void newDoc(Project p,Path name={});
     void openFile(const Path& path);
-    void importFile(const Path& path);
+    void importFile(const Path& path,bool replace=false);
     bool write(bool as);
     bool mayClose();
     void pause() { playing=false; }

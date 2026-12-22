@@ -99,13 +99,18 @@ void Editor::openFile(const Path& path) {
     auto p=load(path);
     if(mayClose()) newDoc(std::move(p),path);
 }
-void Editor::importFile(const Path& path) {
+void Editor::importFile(const Path& path,bool replace) {
     auto im=readImage(path);
     edit([&]{
-        doc.p.importLayer(im,path.stem().wstring().substr(0,96),doc.motion,doc.dir);
-        doc.layer=int(doc.p.layers.size())-1;
+        if(replace) {
+            doc.p.replaceArt(im,doc.layer,doc.motion,doc.dir,doc.frame);
+            doc.track().visible=true;
+        } else {
+            doc.p.importLayer(im,path.stem().wstring().substr(0,96),doc.motion,doc.dir);
+            doc.layer=int(doc.p.layers.size())-1;
+        }
     });
-    mode=Preview::Outfit; reveal(); message(L"Layer imported");
+    mode=Preview::Outfit; reveal(); message(replace?L"Artwork replaced":L"Layer imported");
 }
 void Editor::menu(int kind) {
     HMENU m=CreatePopupMenu();
@@ -118,7 +123,8 @@ void Editor::menu(int kind) {
     case FileMenu:
         add(NewDoc,L"New project…\tCtrl+N"); add(Open,L"Open project…\tCtrl+O");
         add(Sample,L"Load Kite example"); split(); add(Save,L"Save\tCtrl+S");
-        add(SaveAs,L"Save as…\tCtrl+Shift+S"); split(); add(Import,L"Import layer…\tCtrl+I");
+        add(SaveAs,L"Save as…\tCtrl+Shift+S"); split(); add(Import,L"Import new layer…\tCtrl+I");
+        add(Replace,L"Import into selected layer…\tCtrl+Shift+I");
         add(ExportMenu,L"Export PNG…\tCtrl+E"); split(); add(Quit,L"Exit"); break;
     case EditMenu:
         add(Undo,L"Undo\tCtrl+Z",!past.empty()); add(Redo,L"Redo\tCtrl+Y",!future.empty()); split();
@@ -136,13 +142,15 @@ void Editor::menu(int kind) {
         add(NewClip,L"New motion…"); add(CopyClip,L"Duplicate motion"); add(RenameClip,L"Rename motion…");
         add(DelClip,L"Delete motion",p.motions.size()>1); break;
     case LayerMenu:
-        add(Import,L"Import layer…\tCtrl+I"); add(NewLayer,L"Blank layer…");
+        add(Import,L"Import new layer…\tCtrl+I"); add(Replace,L"Replace artwork…\tCtrl+Shift+I");
+        add(NewLayer,L"Blank layer…");
         add(CopyLayer,L"Duplicate layer"); add(RenameLayer,L"Rename layer…"); split();
         add(Toggle+doc.layer,doc.track().visible?L"Hide layer":L"Show layer");
         add(Up,L"Move up",doc.layer>0&&doc.layer+1<int(p.layers.size()));
         add(Down,L"Move down",doc.layer>1); add(DelLayer,L"Delete layer",doc.layer>0); break;
     case FrameMenu:
         add(NewFrame,L"Insert blank frame"); add(DupFrame,L"Duplicate frame\tCtrl+D");
+        add(Tween,scope==2?L"Tween first to last · all directions":L"Tween first to last · this direction",doc.clip().count>2);
         add(Earlier,L"Move earlier",doc.frame>0); add(Later,L"Move later",doc.frame+1<doc.clip().count);
         add(DelFrame,L"Delete frame",doc.clip().count>1); break;
     case Speed:
@@ -210,7 +218,12 @@ void Editor::execute(int id) {
     case Sample: if(mayClose()) newDoc(example()); break;
     case Save: case SaveAs: write(id==SaveAs); break;
     case Quit: PostMessageW(hwnd,WM_CLOSE,0,0); break;
-    case Import: { auto path=browse(hwnd,false,true); if(!path.empty()) importFile(path); break; }
+    case Replace: case Import: {
+        if(id==Replace) pause();
+        auto path=browse(hwnd,false,true);
+        if(!path.empty()) importFile(path,id==Replace);
+        break;
+    }
     case ExportPose: case ExportStrip: case ExportAll: case ExportPart: {
         int frame=doc.frame;
         Name suffix=id==ExportPose?Name(facing[doc.dir])+L"-"+num(frame+1):
@@ -309,6 +322,9 @@ void Editor::execute(int id) {
             for(int y=0;y<p.h;y++) std::reverse(img.px.begin()+y*p.w,img.px.begin()+(y+1)*p.w);
         }); break;
     case Reset: edit([&]{adjust(0,0);}); break;
+    case Tween:
+        edit([&]{p.tween(l,doc.motion,scope==2?-1:doc.dir);});
+        message(L"Positions interpolated"); break;
     case Fit: resetView(); break;
     case Center: panX=panY=0; break;
     case ZoomOut: case ZoomIn: zoom=std::clamp(zoom*(id==ZoomOut?.8:1.25),.25,12.); break;

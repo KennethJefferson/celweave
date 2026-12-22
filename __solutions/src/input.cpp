@@ -115,7 +115,7 @@ void Editor::keys(int vk) {
     if(GetKeyState(VK_CONTROL)<0) {
         switch(vk) {
         case 'O':execute(Open);break; case 'N':execute(NewDoc);break;
-        case 'S':execute(shift?SaveAs:Save);break; case 'I':execute(Import);break;
+        case 'S':execute(shift?SaveAs:Save);break; case 'I':execute(shift?Replace:Import);break;
         case 'E':execute(ExportMenu);break; case 'D':execute(DupFrame);break;
         case 'C':execute(Copy);break; case 'V':execute(Paste);break;
         case 'Z':execute(shift?Redo:Undo);break; case 'Y':execute(Redo);break;

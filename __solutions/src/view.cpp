@@ -150,7 +150,7 @@ struct Viewport:Canvas {
         button({w-86,y+161,70,32},Reset,L"Reset",false,L"Reset offsets in scope");
         if(y+240<h) {
             rect({x,y+201,r,34},surface,6,border);
-            button({x,y+201,r,34},Import,L"Import layer",false,L"Place a PNG or strip",importGlyph);
+            button({x,y+201,r,34},Replace,L"Replace artwork",false,L"Load a cel, strip or sheet  ·  Ctrl Shift I",importGlyph);
         }
     }
     void viewport();

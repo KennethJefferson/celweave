@@ -59,6 +59,8 @@ struct Project {
     Image compose(int clip, int frame, int dir, Preview mode=Preview::Outfit, int selected=0) const;
     Image sheet(int clip, int dir=-1, int solo=-1) const;
     void importLayer(const Image& src, Name name, int clip, int dir);
+    void replaceArt(const Image& src, int layer, int clip, int dir, int frame);
+    void tween(int layer, int clip, int dir);
 };
 inline Cel& cel(Project& p,int l,int m,int f,int d) { return p.layers[l].clips[m][f*directions+d]; }
 Project blank(int w, int h, int frames=8);

@@ -118,25 +118,44 @@ Image Project::sheet(int clip,int dir,int solo) const {
     return out;
 }
 void Project::importLayer(const Image& src,Name name,int clip,int dir) {
+    addLayer(std::move(name));
+    try { replaceArt(src,int(layers.size())-1,clip,dir,-1); }
+    catch(...) { layers.pop_back(); throw; }
+}
+void Project::replaceArt(const Image& src,int layer,int clip,int dir,int frame) {
     const int n=motions.at(clip).count;
     bool still=src.w<=w && src.h<=h;
     require(still || (src.w==w*n && (src.h==h || src.h==h*directions)),
             "Use a single image within the canvas, a horizontal strip matching the frame count, or eight such rows.");
-    Layer l;
-    l.name=std::move(name);
-    require(layers.size()<maxLayers,"Limit of 32 layers reached.");
-    for (auto& m:motions) l.clips.emplace_back(m.count*directions);
+    auto& track=layers.at(layer).clips.at(clip);
     if (still) {
         auto img=std::make_shared<Image>(w,h);
         draw(*img,src,(w-src.w)/2,(h-src.h)/2);
-        for (auto& c:l.clips[clip]) c.art=img;
+        if(frame<0) std::fill(track.begin(),track.end(),Cel{img});
+        else track.at(frame*directions+dir)=Cel{img};
     } else {
         for (int row=0;row<src.h/h;row++) for(int i=0;i<n;i++) {
-            auto& c=l.clips[clip][i*directions+(src.h==h?dir:row)];
-            draw(c.edit(w,h),src,-i*w,-row*h);
+            auto& c=track.at(i*directions+(src.h==h?dir:row));
+            c={std::make_shared<Image>(w,h)};
+            draw(*c.art,src,-i*w,-row*h);
         }
     }
-    layers.push_back(std::move(l));
+}
+void Project::tween(int layer,int clip,int dir) {
+    int last=motions.at(clip).count-1;
+    auto& t=layers.at(layer).clips.at(clip);
+    require(last>=2,"Position tweening needs at least three frames.");
+    for (int d=0;d<directions;d++) {
+        if(dir>=0 && dir!=d) continue;
+        const auto& start=t[d];
+        const auto& end=t[last*directions+d];
+        for(int f=1;f<last;f++) {
+            auto& c=t[f*directions+d];
+            double amount=double(f)/last;
+            c.x=int(std::lround(std::lerp(double(start.x),double(end.x),amount)));
+            c.y=int(std::lround(std::lerp(double(start.y),double(end.y),amount)));
+        }
+    }
 }
 Project blank(int w,int h,int frames) {
     require(w>=1 && w<=512 && h>=1 && h<=512,"Canvas sides must be 1 to 512 pixels.");
