@@ -1,5 +1,7 @@
 #pragma once
 #include "model.h"
+#include "assist.h"
+#include <future>
 #include <windows.h>
 #include <windowsx.h>
 #include <objidl.h>
@@ -31,7 +33,8 @@ enum StudioCmd {
     Blend=3100, Closet=3200,Slot, Pin, ParentLayer, Depth, AutoDepth, SaveLook,
     Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400,
     Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, CurvePoint=3600,
-    Game=3700,Playground,HitBox,Signal,Weapon,ShowBounds,StateMap,GameFiles,ExportPreset=3800
+    Game=3700,Playground,HitBox,Signal,Weapon,ShowBounds,StateMap,GameFiles,ExportPreset=3800,
+    Assist=3900, CancelJob, FitAll, Port, Seed, Checkpoint, AiTask=4000
 };
 Name prompt(HWND owner,Name title,Name label,Name value=L"");
 Path home();
@@ -70,6 +73,12 @@ struct Editor {
     uint64_t cacheVer=~0ull;
     int cacheLayer=-1,cacheClip=-1;
     Preview cacheMode=Preview::Base;
+    std::future<Project> job;
+    std::shared_ptr<Operation> progress;
+    uint64_t jobVersion=0;
+    Request request;
+    void startJob(int);
+    void finishJob();
     bool bounds=false,playtest=false;
     bool held[256]{};
     int walkX=0,walkY=0,travel=0,actionFrames=0;

@@ -38,6 +38,20 @@ struct Menu {
 void Editor::buildMenu(HMENU m,int kind) {
     Menu ui{m};
     auto& l=doc.track();
+    if(kind==Studio) ui.add(Assist,L"Local generation…");
+    if(kind==Assist) {
+        ui.add(FitAll,L"Fit clothing by body bounds…");
+        ui.add(AiTask+int(Task::Pixels),L"Pixelize image…");
+        ui.add(AiTask+int(Task::Video),L"Import video frames…");
+        ui.gap();ui.add(Port,L"ComfyUI port   "+num(request.port));
+        ui.add(Checkpoint,L"Checkpoint   "+(request.checkpoint.empty()?L"First available":request.checkpoint));
+        ui.add(Seed,L"Shared seed   "+num(request.seed));
+        int i=0;
+        for(auto title:{L"Generate character…",L"Restyle current frame…",L"Generate eight directions…",
+            L"Inpaint transparent area…",L"Animate from video…",L"Redraw outfit…",L"Generate in-between…"})
+            ui.add(AiTask+i++,title,false,!job.valid());
+        ui.add(CancelJob,L"Cancel import or generation",false,job.valid());
+    }
     if(kind==Game || kind==Studio) {
         ui.add(Playground,L"Playground   ·   WASD, Shift, Space, Esc",playtest);
         ui.add(StateMap,L"Motion states…");ui.add(ShowBounds,L"Show hitbox and weapon point",bounds);
@@ -104,6 +118,7 @@ void Editor::studio(int cmd) {
     auto& l=doc.track();
     auto& fx=l.fx;
     if(cmd>=Blend && cmd<Blend+5) { edit([&]{fx.blend=cmd-Blend;}); return; }
+    if(cmd>=AiTask && cmd<=AiTask+int(Task::Pixels)) { startJob(cmd-AiTask); return; }
     if(cmd>=ExportPreset && cmd<ExportPreset+6) {
         auto folder=home()/L"Exports"/(L"Export-"+std::to_wstring(GetTickCount64()));
         gameExport(p,doc.motion,folder,Preset(cmd-ExportPreset));
@@ -121,7 +136,25 @@ void Editor::studio(int cmd) {
         edit([&]{l.parent=dest<0?0:p.layers.at(dest).uid;}); return;
     }
     switch(cmd) {
-    case Game:case GameFiles:case Rig:menu(cmd);break;
+    case CancelJob: if(progress) progress->stop=true;break;
+    case Checkpoint:{
+        auto s=prompt(hwnd,L"Local model",L"Exact checkpoint name or - for first",request.checkpoint);
+        if(!s.empty()) request.checkpoint=s==L"-"?L"":s;
+        break;
+    }
+    case Port:case Seed:{
+        int& value=cmd==Port?request.port:request.seed;
+        auto s=prompt(hwnd,L"Local generation",cmd==Port?L"Port on 127.0.0.1":L"Repeatable noise seed",num(value));
+        if(s.empty())break;
+        std::wistringstream in(s);int v;require((in>>v)&&v>0&&(cmd!=Port||v<=65535),"Invalid value.");
+        value=v;break;
+    }
+    case FitAll:
+        pause();
+        if(!protectedEdit(Surface) && MessageBoxW(hwnd,L"Map this garment onto all body poses in the current motion? This replaces existing garment cels. Use a flat layer without a parent.",L"Fit clothing",MB_OKCANCEL)==IDOK)
+            edit([&]{fitOutfit(p,doc.layer,doc.motion,doc.frame,doc.dir);});
+        break;
+    case Assist:case Game:case GameFiles:case Rig:menu(cmd);break;
     case Playground:
         playtest=!playtest;walkX=walkY=travel=actionFrames=0;lastMove=GetTickCount64();playing=true;
         std::fill_n(held,256,false);view=0;break;

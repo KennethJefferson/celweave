@@ -37,7 +37,8 @@ struct Viewport:Canvas {
         button({L+198,11,75,32},Studio,L"Studio",false,L"Compositing and workspace tools");
         button({L+275,11,49,32},Rig,L"Rig",e.bones,L"Keys, curves and bones");
         button({L+326,11,64,32},Game,L"Game",e.playtest,L"Preview, hitboxes and game exports");
-        int start=L+398;
+        button({L+392,11,62,32},Assist,e.job.valid()?L"Busy":L"Assist",e.job.valid(),L"Local generation and video");
+        int start=L+460;
         label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
         action({w-285,11,32,32},Help,0xe897,L"Keyboard shortcuts  ·  F1");
         rect({w-240,10,92,34},surface,7,border);
@@ -361,7 +362,11 @@ void Viewport::overlays() {
     rect({C-20,time-1,40,3},e.hover==ResizeTimeline?teal:soft,1);
     if(e.keyboard) for(auto& i:e.hot) if(i.id==e.focus)
         rect(i.box,0x1165e3c2,5,teal);
-    if(!e.notice.empty()) {
+    if(e.job.valid()) {
+        rect({C-150,time-68,300,49},field,7,border);
+        label({C-139,time-59,170,30},L"Processing   "+num(e.progress->done)+L" / "+num(e.progress->total),teal,13,1);
+        button({C+63,time-59,78,30},CancelJob,L"Cancel");
+    } else if(!e.notice.empty()) {
         int a=std::min(R-L-42,30+int(e.notice.size())*8);
         rect({C-a/2,time-59,a,35},field,7,border);
         label({C-a/2+4,time-59,a-8,35},e.notice,accent,13,1,1);

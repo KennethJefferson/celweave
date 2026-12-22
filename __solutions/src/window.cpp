@@ -85,7 +85,7 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
             else e->importFile(file);
             return 0;
         }
-        case WM_CLOSE:if(e->mayClose()) { e->clearBackup(); DestroyWindow(window); }return 0;
+        case WM_CLOSE:if(e->mayClose()) { if(e->progress)e->progress->stop=true; e->clearBackup(); DestroyWindow(window); }return 0;
         case WM_DESTROY:KillTimer(window,1); PostQuitMessage(0);return 0;
         }
     } catch(const std::exception& err) {

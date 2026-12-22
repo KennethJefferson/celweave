@@ -19,3 +19,7 @@ Adds parented layer bones, two-bone IK, transform keys, an editable easing curve
 ## 1.4 • 2026-12-22
 
 Adds the Game menu, playable state preview, events, hitboxes, weapon points, trimmed JSON atlases, batch outfits and four engine asset presets. All three suites passed. Independent reconstruction matched 1,048,576 pixels of the sample. External engines were not run.
+
+## 1.5 • 2026-12-22
+
+Added asynchronous text, reference, direction, inpainting, clothing redraw, video and in-between workflows. FFmpeg decoded a real test clip. Clothing alignment and pixel conversion run locally. The four CTest suites passed including repeated ComfyUI protocol fixtures. No local diffusion checkpoint or live server was available to evaluate generation quality.

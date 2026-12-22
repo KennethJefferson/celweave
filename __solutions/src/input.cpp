@@ -13,6 +13,7 @@ void Editor::step(int n) {
 }
 void Editor::tick() {
     auto now=GetTickCount64();
+    if(job.valid()) finishJob();
     if(autoSave && !active && doc.version!=saved && backedUp!=doc.version && now>=due) {
         due=now+30000;
         try { backup(); } catch(...) { message(L"Recovery save failed · check folder access"); }
