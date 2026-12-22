@@ -1,6 +1,6 @@
 # CelWeave release verification
 
-Local Windows x64 builds on 2026-12-22. The original 1.0 application and ZIP remain in __solutions/dist. Each later version has a numbered directory. No remote is configured.
+Local Windows x64 builds on 2026-12-22. The original 1.0 application and ZIP remain in __solutions/dist. Each later version has a numbered directory. These builds were verified before GitHub publication.
 
 | Release | Check |
 |---|---|

@@ -1,6 +1,6 @@
 # CelWeave engineering
 
-Keep this nested repository local. Source, tests, generated builds and distribution belong under __solutions. Scope and verification records belong in __workflows. Place temporary build files in the ignored __files.ccg/__temp folder.
+This repository is published independently of its parent workspace. Source, tests, generated builds and distribution belong under __solutions. Keep local builds and distribution packages out of Git. Scope and verification records belong in __workflows. Place temporary build files in the ignored __files.ccg/__temp folder.
 
 ## Data and rendering
 

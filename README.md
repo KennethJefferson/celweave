@@ -4,7 +4,9 @@ CelWeave is a native Windows x64 editor for layered, eight-direction pixel anima
 
 ## Start here
 
-Open [CelWeave.exe](__solutions/dist/2.0/CelWeave.exe) in the local release folder or extract [the portable package](__solutions/dist/CelWeave-2.0-Windows-x64.zip) to a writable directory. Use **Library → Skyward.celw** to explore a wing rig with animated light and named outfits. The program is unsigned. The source tree excludes local builds and packages from Git.
+From a source checkout, follow [Build on Windows](#build-on-windows) below. Launch CelWeave, then choose **Studio → Workspace and extensions → Run extension → Skyward** to add an animated wing rig, lighting and outfit presets to Kite.
+
+If you already have the portable ZIP, extract it to a writable directory and open **CelWeave.exe**. Choose **Library → Skyward.celw** to open the prepared example. The program is unsigned. Local builds and packages are excluded from Git.
 
 - **Wardrobe** controls equipment slots, parent attachments, tint, depth and presets.
 - **Rig** has transform keys, a curve editor, bone chains, inverse kinematics, spring motion and an editable nine-point mesh.
