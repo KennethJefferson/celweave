@@ -79,7 +79,7 @@ void Editor::reveal() {
     clipScroll=doc.motion;
 }
 void Editor::newDoc(Project p,Path path) {
-    clearBackup(); blendUntil=0; graph=false; bones=false;
+    clearBackup(); blendUntil=0; playtest=false; graph=false; bones=false;
     doc={std::move(p)};
     doc.layer=int(doc.p.layers.size())-1;
     doc.version=saved=++serial;
@@ -282,6 +282,7 @@ void Editor::execute(int id) {
         if(p.motions.size()>1) edit([&]{
             for(auto& layer:p.layers) layer.clips.erase(layer.clips.begin()+doc.motion);
             p.motions.erase(p.motions.begin()+doc.motion);
+            for(auto& i:p.states) if(i==doc.motion)i=0;else if(i>doc.motion)--i;
             doc.motion=std::max(0,doc.motion-1); doc.frame=0;
         });
         reveal(); break;

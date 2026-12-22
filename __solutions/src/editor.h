@@ -30,7 +30,8 @@ enum StudioCmd {
     ClearFX, Link, ResizeLibrary, ResizeInspector, ResizeTimeline, ResetLayout, Recover, AutoSave,
     Blend=3100, Closet=3200,Slot, Pin, ParentLayer, Depth, AutoDepth, SaveLook,
     Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400,
-    Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, CurvePoint=3600
+    Rig=3500, Joint, AnimateKey, DeleteKey, Curve, Spring, IK, SwitchElbow, Bones, Wings, Mix, Graph, CurvePoint=3600,
+    Game=3700,Playground,HitBox,Signal,Weapon,ShowBounds,StateMap,GameFiles,ExportPreset=3800
 };
 Name prompt(HWND owner,Name title,Name label,Name value=L"");
 Path home();
@@ -69,6 +70,13 @@ struct Editor {
     uint64_t cacheVer=~0ull;
     int cacheLayer=-1,cacheClip=-1;
     Preview cacheMode=Preview::Base;
+    bool bounds=false,playtest=false;
+    bool held[256]{};
+    int walkX=0,walkY=0,travel=0,actionFrames=0;
+    uint64_t lastMove=0;
+    Name signal;
+    void gameKey(int vk,bool down);
+    void simulate(uint64_t now);
     bool bones=false,elbowUp=false,mix=true,graph=false;
     int oldMotion=0,oldFrame=0;
     uint64_t blendUntil=0;

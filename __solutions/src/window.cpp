@@ -67,7 +67,12 @@ LRESULT CALLBACK procedure(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
         }
         case WM_MOUSELEAVE:e->hover=0;e->redraw();return 0;
         case WM_MOUSEWHEEL:e->scroll(GET_WHEEL_DELTA_WPARAM(wp)>0?1:-1);return 0;
-        case WM_KEYDOWN:e->keys(int(wp));return 0;
+        case WM_KILLFOCUS: std::fill_n(e->held,256,false);break;
+        case WM_KEYUP: if(e->playtest) e->gameKey(int(wp),false); return 0;
+        case WM_KEYDOWN:
+            if(e->playtest) e->gameKey(int(wp),true);
+            else e->keys(int(wp));
+            return 0;
         case WM_DROPFILES: {
             auto drop=HDROP(wp);
             wchar_t filename[4096]{};

@@ -49,7 +49,7 @@ Image readImage(const Path& path) {
 }
 
 static constexpr uint32_t legacy=0x31574c43, signature=0x32574c43;
-static constexpr int format=13;
+static constexpr int format=14;
 static constexpr size_t artBudget=128u*1024*1024; // pixels
 void save(const Project& p,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
@@ -104,6 +104,10 @@ void save(const Project& p,const Path& path) {
                 }
             }
         }
+        for(int state:p.states) word(state);
+        for(auto& m:p.motions) for(auto& a:m.markers) {
+            name(a.event);word(a.x);word(a.y);word(a.w);word(a.h);word(a.handX);word(a.handY);
+        }
         word(~signature);
         out.close(); require(out.good(),"Project write failed. Check free space.");
     });
@@ -116,7 +120,9 @@ Project load(const Path& path) {
         require(in.good(),"Incomplete project file."); return n;
     };
     auto bounded=[&](int lo,int hi) {
-        int n=int(word()); require(lo<=n && n<=hi,"Invalid project data."); return n;
+        int n=int(word());
+        if(n<lo || n>hi) throw std::runtime_error("Invalid project data near byte "+std::to_string(std::streamoff(in.tellg())-4)+".");
+        return n;
     };
     auto name=[&]() {
         Name text(bounded(0,256),L' ');
@@ -129,7 +135,12 @@ Project load(const Path& path) {
     Project p;
     p.w=bounded(1,512); p.h=bounded(1,512); p.title=name();
     int motions=bounded(1,maxMotions),layers=bounded(1,maxLayers);
-    for(int i=0;i<motions;i++) p.addClip({name(),bounded(1,maxFrames),bounded(1,60)});
+    for(int i=0;i<motions;i++) {
+        Name title=name();
+        int count=bounded(1,maxFrames);
+        int fps=bounded(1,60);
+        p.addClip(Motion(std::move(title),count,fps));
+    }
     std::vector<std::shared_ptr<Image>> images(1);
     for (int i=0;i<layers;i++) {
         p.addLayer(name());
@@ -189,6 +200,14 @@ Project load(const Path& path) {
                     k.angle=bounded(-3600,3600); k.scale=bounded(1,800); k.opacity=bounded(0,100);
                     k.dx=bounded(-4096,4096); k.dy=bounded(-4096,4096); k.bend=bounded(-512,512); k.curve=bounded(-100,100);
                 }
+            }
+        }
+        if(version>=14) {
+            for(auto& state:p.states) state=bounded(0,motions-1);
+            for(auto& m:p.motions) for(auto& a:m.markers) {
+                a.event=name(); a.x=bounded(-4096,4096);a.y=bounded(-4096,4096);
+                a.w=bounded(0,4096);a.h=bounded(0,4096);
+                a.handX=bounded(-4096,4096);a.handY=bounded(-4096,4096);
             }
         }
     }

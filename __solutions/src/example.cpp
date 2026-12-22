@@ -243,6 +243,14 @@ Project example() {
     }
     p.layers[1].slot=L"Boots"; p.layers[2].slot=L"Jacket";
     p.layers[3].slot=L"Scarf"; p.layers[4].slot=L"Hair";
+    p.states={2,1,0,3};
+    for(int m=0;m<4;m++) for(int f=0;f<8;f++) for(int d=0;d<8;d++) {
+        auto& mark=p.motions[m].markers[f*8+d];
+        mark.x=46;mark.y=38;mark.w=36;mark.h=63;
+        mark.handX=d<=4?77:50;mark.handY=64;
+        if(m<2 && f%4==0) mark.event=L"Footstep";
+        if(m==3 && f==7) mark.event=L"Land";
+    }
     p.remember(L"Courier");
     return p;
 }

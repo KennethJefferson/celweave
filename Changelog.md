@@ -15,3 +15,7 @@ The Wardrobe menu now saves looks, swaps slot contents, pins items, adjusts dept
 ## 1.3 • 2026-12-22
 
 Adds parented layer bones, two-bone IK, transform keys, an editable easing curve, row deformation, damped swing, viewport motion crossfades and a sample wing rig. Three test suites passed including target reach, easing, on-canvas curve editing and undo.
+
+## 1.4 • 2026-12-22
+
+Adds the Game menu, playable state preview, events, hitboxes, weapon points, trimmed JSON atlases, batch outfits and four engine asset presets. All three suites passed. Independent reconstruction matched 1,048,576 pixels of the sample. External engines were not run.

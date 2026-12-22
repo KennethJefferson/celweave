@@ -38,6 +38,19 @@ struct Menu {
 void Editor::buildMenu(HMENU m,int kind) {
     Menu ui{m};
     auto& l=doc.track();
+    if(kind==Game || kind==Studio) {
+        ui.add(Playground,L"Playground   ·   WASD, Shift, Space, Esc",playtest);
+        ui.add(StateMap,L"Motion states…");ui.add(ShowBounds,L"Show hitbox and weapon point",bounds);
+        ui.add(HitBox,L"Edit hitbox…");ui.add(Weapon,L"Weapon point…");ui.add(Signal,L"Frame event…");
+        ui.add(GameFiles,L"Game export…");ui.gap();
+    }
+    if(kind==ExportMenu) {ui.gap();ui.add(GameFiles,L"Game engines and batch…");}
+    if(kind==GameFiles) {
+        int index=0;
+        for(auto label:{L"Packed atlas + JSON",L"Unity · individual sprites",L"Godot · SpriteFrames script",
+                        L"GameMaker · strips",L"RPG Maker · single character",L"Batch · all outfits and motions"})
+            ui.add(ExportPreset+index++,label);
+    }
     if(kind==Studio || kind==FrameMenu) ui.add(Rig,L"Rig and animation…");
     if(kind==Rig) {
         ui.add(AnimateKey,L"Set transform key…");ui.add(DeleteKey,L"Remove key",false,doc.current().key.on);
@@ -91,6 +104,12 @@ void Editor::studio(int cmd) {
     auto& l=doc.track();
     auto& fx=l.fx;
     if(cmd>=Blend && cmd<Blend+5) { edit([&]{fx.blend=cmd-Blend;}); return; }
+    if(cmd>=ExportPreset && cmd<ExportPreset+6) {
+        auto folder=home()/L"Exports"/(L"Export-"+std::to_wstring(GetTickCount64()));
+        gameExport(p,doc.motion,folder,Preset(cmd-ExportPreset));
+        MessageBoxW(hwnd,folder.c_str(),L"Saved game assets",MB_OK);
+        return;
+    }
     if(cmd>=LookList && cmd<LookList+64) {
         edit([&]{p.wear(cmd-LookList);});mode=Preview::Outfit; return;
     }
@@ -102,7 +121,42 @@ void Editor::studio(int cmd) {
         edit([&]{l.parent=dest<0?0:p.layers.at(dest).uid;}); return;
     }
     switch(cmd) {
-    case Rig:menu(cmd);break;
+    case Game:case GameFiles:case Rig:menu(cmd);break;
+    case Playground:
+        playtest=!playtest;walkX=walkY=travel=actionFrames=0;lastMove=GetTickCount64();playing=true;
+        std::fill_n(held,256,false);view=0;break;
+    case StateMap:{
+        auto& a=p.states;
+        auto s=prompt(hwnd,L"Motion numbers in list order",L"Idle   Walk   Run   Jump",
+            num(a[0]+1)+L" "+num(a[1]+1)+L" "+num(a[2]+1)+L" "+num(a[3]+1));
+        if(s.empty())break;
+        auto states=a;std::wistringstream in(s);
+        for(int& i:states) {require((in>>i)&&i>=1&&i<=int(p.motions.size()),"Enter four valid motion numbers.");--i;}
+        edit([&]{p.states=states;});break;
+    }
+    case ShowBounds:bounds=!bounds;view=0;break;
+    case HitBox:case Weapon:case Signal:{
+        pause();auto a=doc.clip().markers[doc.frame*8+doc.dir];
+        auto s=prompt(hwnd,cmd==HitBox?L"Hitbox":cmd==Weapon?L"Weapon anchor":L"Event",
+            cmd==HitBox?L"X  Y  Width  Height (Move scope)":cmd==Weapon?L"X  Y (Move scope)":L"Event name or - to clear (Move scope)",
+            cmd==HitBox?num(a.x)+L" "+num(a.y)+L" "+num(a.w)+L" "+num(a.h):
+            cmd==Weapon?num(a.handX)+L" "+num(a.handY):a.event);
+        if(s.empty())break;
+        std::wistringstream in(s);
+        if(cmd==HitBox) require((in>>a.x>>a.y>>a.w>>a.h)&&a.w>=0&&a.h>=0&&a.w<=4096&&a.h<=4096&&
+            abs(double(a.x))<=4096&&abs(double(a.y))<=4096,"Invalid box.");
+        if(cmd==Weapon) require((in>>a.handX>>a.handY)&&abs(double(a.handX))<=4096&&abs(double(a.handY))<=4096,"Invalid point.");
+        edit([&]{
+            for(int i=0;i<doc.clip().count*8;i++) {
+                if((scope<2 && i%8!=doc.dir)||(scope==0 && i/8!=doc.frame)) continue;
+                auto& item=doc.clip().markers[i];
+                if(cmd==Signal)item.event=s==L"-"?Name{}:s;
+                if(cmd==HitBox){item.x=a.x;item.y=a.y;item.w=a.w;item.h=a.h;}
+                if(cmd==Weapon){item.handX=a.handX;item.handY=a.handY;}
+            }
+        });
+        bounds=true;view=0;break;
+    }
     case Bones:bones=!bones;view=0;break;
     case Mix:mix=!mix;blendUntil=0;break;
     case Graph:graph=!graph;view=0;pause();break;

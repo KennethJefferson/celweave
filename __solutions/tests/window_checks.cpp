@@ -119,6 +119,12 @@ int main() try {
     auto plot=locate(CurvePoint); e.press(plot.cx(),plot.y+2,1);e.release();
     CHECK(e.doc.current().key.on && e.doc.current().key.curve>80);
     e.execute(Undo); CHECK(e.doc.current().key.curve==70);
+    e.newDoc(example());e.execute(Playground);
+    e.gameKey('D',true);e.gameKey(VK_SHIFT,true);e.simulate(e.lastMove+30);
+    CHECK(e.doc.motion==0 && e.walkX>0 && e.doc.dir==2);
+    e.gameKey(VK_SPACE,true);CHECK(e.doc.motion==3);
+    capture(e,px(1300),px(810),L"play.png");
+    e.gameKey(VK_ESCAPE,true);CHECK(!e.playtest);
     DestroyWindow(hwnd);
     std::cout<<"PASS live layering, navigation, movement, drawing, undo, save, reopen and import\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

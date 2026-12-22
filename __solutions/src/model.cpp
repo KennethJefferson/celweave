@@ -72,7 +72,10 @@ void Project::addLayer(Name name) {
 void Project::addClip(Motion m,int copy) {
     require(motions.size()<maxMotions,"Limit of 16 motions reached.");
     require(m.count>=1 && m.count<=maxFrames && m.fps>=1 && m.fps<=60,"Invalid animation length or speed.");
-    if (copy>=0) m.count=motions.at(copy).count;
+    if (copy>=0) {
+        m.count=motions.at(copy).count;
+        m.markers=motions.at(copy).markers;
+    } else m.markers.resize(m.count*8);
     for (auto& l:layers) {
         Track t=copy<0 ? Track(m.count*directions) : l.clips.at(copy);
         l.clips.push_back(std::move(t));
@@ -95,9 +98,19 @@ void Project::changeFrame(int clip,int frame,int delta,bool duplicate) {
             t.insert(it+directions,add.begin(),add.end());
         }
     }
+    auto& marks=motions[clip].markers;
+    auto first=marks.begin()+frame*8;
+    if(delta<0) marks.erase(first,first+8);
+    else {
+        std::vector<Marker> add(8);
+        if(duplicate) std::copy_n(first,8,add.begin());
+        marks.insert(first+8,add.begin(),add.end());
+    }
     n+=delta;
 }
 void Project::swapFrame(int clip,int a,int b) {
+    auto& marks=motions.at(clip).markers;
+    for(int d=0;d<8;d++) std::swap(marks.at(a*8+d),marks.at(b*8+d));
     for (auto& l:layers) for(int d=0;d<directions;++d)
         std::swap(l.clips.at(clip).at(a*directions+d),l.clips[clip].at(b*directions+d));
 }

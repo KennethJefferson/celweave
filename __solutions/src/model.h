@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -65,15 +66,22 @@ struct Layer {
     bool turnBehind=false;
     int length=0,spring=0;
 };
+struct Marker {
+    Name event;
+    int x=0,y=0,w=0,h=0,handX=0,handY=0;
+};
 struct Motion {
     Name name;
     int count=8, fps=14;
+    std::vector<Marker> markers;
+    Motion(Name n,int frames=8,int rate=14):name(std::move(n)),count(frames),fps(rate) {}
 };
 enum class Preview { Outfit, Base, Pair, Solo };
 struct Choice { int uid; Pixel tint; bool visible; };
 struct Look { Name name; std::vector<Choice> parts; };
 struct Project {
     int nextId=1;
+    std::array<int,4> states{0,0,0,0};
     std::vector<Look> looks;
     void equip(int layer,bool visible=true);
     void remember(Name);
@@ -105,6 +113,11 @@ struct Project {
     void tween(int layer, int clip, int dir);
 };
 inline Cel& cel(Project& p,int l,int m,int f,int d) { return p.layers[l].clips[m][f*directions+d]; }
+enum class Preset { Atlas, Unity, Godot, GameMaker, RPG, Batch };
+std::string utf8(const Name&);
+Name wide(const std::string&);
+std::string quotedJson(const Name&);
+void gameExport(const Project&,int clip,const Path& dir,Preset);
 Image dissolve(const Image&,const Image&,int amount);
 void composite(Image&, const Image&, int, int, const Layer&,int opacity=-1);
 Project blank(int w, int h, int frames=8);

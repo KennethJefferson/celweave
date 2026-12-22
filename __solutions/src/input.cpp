@@ -19,12 +19,23 @@ void Editor::tick() {
     }
     if(!notice.empty() && now>=toastUntil) { notice.clear(); redraw(); }
     if(hover && now-hoverSince>550 && now-hoverSince<600 && !playing) redraw();
+    if(playtest) simulate(now);
     if(blendUntil) { redraw(); if(now>=blendUntil) blendUntil=0; }
     if(!playing || IsIconic(hwnd)) { lastTick=now; subframe=0; return; }
     int rate=doc.clip().fps;
     subframe+=(now-lastTick)*rate;
     lastTick=now;
-    if(subframe>=1000) step(int((subframe/1000)%doc.clip().count));
+    if(subframe>=1000) {
+        int steps=int(subframe/1000);
+        if(playtest) {
+            actionFrames=std::max(0,actionFrames-steps);
+            for(int i=0;i<std::min(steps,doc.clip().count);i++) {
+                auto& evt=doc.clip().markers[((doc.frame+i+1)%doc.clip().count)*8+doc.dir].event;
+                if(!evt.empty()) {signal=evt;message(evt);}
+            }
+        }
+        step(steps%doc.clip().count);
+    }
     subframe%=1000;
 }
 void Editor::adjust(int dx,int dy) {
@@ -65,6 +76,7 @@ void Editor::press(int x,int y,int button) {
     if(active) return;
     keyboard=false; focus=0; mx=x; my=y;
     int id=hit(x,y); hover=id; hoverSince=GetTickCount64();
+    if(playtest) { if(id==Playground || id==Game) execute(Playground); return; }
     if(button==2) {
         if(id>=SetLayer && id<Toggle) { doc.layer=id-SetLayer; menu(LayerMenu); }
         else if(id>=SetFrame && id<SetLayer) { execute(id); menu(FrameMenu); }
@@ -150,7 +162,7 @@ void Editor::release() {
     if(GetCapture()==hwnd) ReleaseCapture();
 }
 void Editor::scroll(int n) {
-    if(active) return;
+    if(active||playtest) return;
     if(items.has(mx,my)) layerScroll-=n;
     else if(clips.has(mx,my)) clipScroll-=n;
     else if(stage.has(mx,my) && view==0) execute(n>0?ZoomIn:ZoomOut);
@@ -199,5 +211,34 @@ void Editor::keys(int vk) {
     case VK_OEM_PLUS: case VK_ADD:execute(ZoomIn);break;
     case VK_OEM_MINUS: case VK_SUBTRACT:execute(ZoomOut);break;
     }
+}
+}
+
+namespace cw {
+void Editor::gameKey(int vk,bool down) {
+    if(vk<0||vk>=256) return;
+    if(vk==VK_ESCAPE && down) {execute(Playground);return;}
+    if(vk==VK_SPACE && down && !held[vk] && !actionFrames) {
+        doc.motion=doc.p.states[3];doc.frame=0;
+        actionFrames=doc.clip().count;lastTick=GetTickCount64();subframe=0;
+    }
+    held[vk]=down;
+}
+void Editor::simulate(uint64_t now) {
+    if(now-lastMove<16)return;
+    lastMove=now;
+    int dx=int(held['D']||held[VK_RIGHT])-int(held['A']||held[VK_LEFT]);
+    int dy=int(held['S']||held[VK_DOWN])-int(held['W']||held[VK_UP]);
+    bool running=held[VK_SHIFT];
+    if(dx||dy) {
+        constexpr int directionsGrid[3][3]={{5,4,3},{6,0,2},{7,0,1}};
+        doc.dir=directionsGrid[dy+1][dx+1];
+        walkX=std::clamp(walkX+dx*(running?4:2),-stage.w/3,stage.w/3);
+        walkY=std::clamp(walkY+dy*(running?3:1),-45,50);
+        travel=(travel-dx*(running?3:1))%14400;
+        redraw();
+    }
+    int m=doc.p.states[actionFrames?3:(dx||dy)?(running?2:1):0];
+    if(m!=doc.motion) {doc.motion=m;doc.frame=0;subframe=0;lastTick=now;redraw();}
 }
 }

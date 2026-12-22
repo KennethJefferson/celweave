@@ -36,7 +36,8 @@ struct Viewport:Canvas {
         action({L+154,11,34,32},Redo,redo,L"Redo  ·  Ctrl Y",false,!e.future.empty());
         button({L+198,11,75,32},Studio,L"Studio",false,L"Compositing and workspace tools");
         button({L+275,11,49,32},Rig,L"Rig",e.bones,L"Keys, curves and bones");
-        int start=L+330;
+        button({L+326,11,64,32},Game,L"Game",e.playtest,L"Preview, hitboxes and game exports");
+        int start=L+398;
         label({start,0,w-290-start,54},p.title+(e.saved!=d.version?L"   •":L""),text,14,1,1);
         action({w-285,11,32,32},Help,0xe897,L"Keyboard shortcuts  ·  F1");
         rect({w-240,10,92,34},surface,7,border);
@@ -187,7 +188,37 @@ void Viewport::viewport() {
     g.SetClip(gd::Rect(L,104,R-L,time-104));
     rect(e.stage,bg);
     for(int y=116;y<time;y+=20) for(int x=L+12;x<R;x+=20) rect({x,y,1,1},0xff3a3e47);
-    if(e.view==0) {
+    if(e.playtest) {
+        auto stage=e.stage;
+        int floor=stage.cy()+68;
+        rect(stage,0xff1c2944);
+        for(int i=0;i<90;i++) {
+            int x=L+((i*293+e.travel/6)%stage.w+stage.w)%stage.w;
+            int y=112+(i*37)%(stage.h/2);
+            rect({x,y,i%3+1,i%3+1},0xff697ca1);
+        }
+        for(int layer=1;layer<=2;layer++) {
+            int space=150/layer;
+            for(int i=-1;i<stage.w/space+2;i++) {
+                int x=L+i*space+(e.travel/(4-layer))%space;
+                int y=floor-38-((i+11)*73+layer*47)%95+32*layer;
+                rect({x,y,space-2,floor-y+1},layer==1?0xff344364:0xff253555);
+                for(int j=y+9;j<floor-15;j+=16)
+                    rect({x+9,j,7,5},j%4?0xff4c5679:0xffefb163);
+            }
+        }
+        rect({L,floor,stage.w,time-floor},0xff161f33);
+        for(int j=floor;j<time;j+=24) rect({L,j,stage.w,1},0xff2b3e52);
+        for(int i=L-64;i<R;i+=64) rect({i+e.travel%64,floor,1,time-floor},0xff2b3e52);
+        int side=std::min(stage.h-85,254);
+        int cx=C+e.walkX,cy=floor+e.walkY;
+        rect({cx-48,cy-5,96,16},0x90040c1d,8);
+        sprite(e.preview(d.frame,d.dir),{cx-side/2,cy-side*82/100,side,side});
+        rect({L+12,116,R-L-24,39},field,6);
+        label({L+25,116,R-L-140,39},L"WASD   Move      Shift   Run      Space   Jump",text,13,1);
+        button({R-109,120,92,31},Playground,L"Exit   Esc",true);
+        label({L+20,time-44,R-L-38,35},d.clip().name+L"    /    "+compass[d.dir],teal,14,1);
+    } else if(e.view==0) {
         double scale=std::min((R-L-134.)/p.w,(time-158.)/p.h)*e.zoom;
         int dw=std::max(1,int(std::round(scale*p.w))),dh=std::max(1,int(std::round(scale*p.h)));
         int xx=C-dw/2+e.panX,yy=e.stage.cy()-dh/2-6+e.panY;
@@ -243,6 +274,13 @@ void Viewport::viewport() {
             if(on || e.hover==Direction+map[i]) rect(b,on?teal:lift,5);
             label(b,Name(1,arrows[i]),on?deep:text,18,0,1);
             add(b,Direction+map[i],compass[map[i]]);
+        }
+        if(e.bounds) {
+            auto& a=d.clip().markers[d.frame*8+d.dir];
+            rect({xx+int(a.x*scale),yy+int(a.y*scale),int(a.w*scale),int(a.h*scale)},0x227bffe1,0,teal);
+            int wx=xx+int(a.handX*scale),wy=yy+int(a.handY*scale);
+            line(wx-10,wy,wx+10,wy,0xffffb342,2);line(wx,wy-10,wx,wy+10,0xffffb342,2);
+            label({xx+8,yy+7,dw-16,20},a.event,teal,12,1);
         }
         if(e.graph) {
             int u=L+66,v=time-139;
@@ -308,6 +346,7 @@ void Viewport::timeline() {
         int off=b<78?0:4;
         sprite(e.preview(i,d.dir),{r.x+off,r.y+6,r.w-2*off,r.h-8});
         label({r.x+6,r.y+3,22,14},num(i+1),on?teal:muted,11,1);
+        if(!d.clip().markers[i*8+d.dir].event.empty()) rect({r.x+r.w-12,r.y+r.h-12,6,6},0xfff39283,3);
         if(d.track().clips[d.motion][i*8+d.dir].key.on) label({r.x+5,r.y+r.h-23,16,20},L"◆",0xffffbd59,12);
         if(d.track().clips[d.motion][i*8+d.dir].link) icon({r.x+r.w-22,r.y+4,18,16},0xe71b,teal,12);
         if(e.active>=SetFrame && e.active<SetLayer && e.hover==SetFrame+i) rect({r.x,r.y,3,r.h},teal);

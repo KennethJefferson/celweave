@@ -49,5 +49,18 @@ int main() try {
     CHECK(kite.sheet(0).px!=original);
     save(kite,L"wing.celw");CHECK(load(L"wing.celw").sheet(0).px==kite.sheet(0).px);
     CHECK(dissolve(p.sheet(0),p.sheet(0),128).px==p.sheet(0).px);
+    auto demo=example();
+    auto dir=Path(L"games")/std::to_wstring(std::filesystem::file_time_type::clock::now().time_since_epoch().count());
+    for(int i=0;i<=4;i++) gameExport(demo,0,dir/std::to_wstring(i),Preset(i));
+    CHECK(readImage(dir/L"4/$Character.png").w==384);
+    CHECK(readImage(dir/L"3/SE_strip8.png").px==demo.sheet(0,1).px);
+    CHECK(readImage(dir/L"1/SE_00.png").px==demo.compose(0,0,1).px);
+    CHECK(std::filesystem::file_size(dir/L"2/sprite_frames.gd")>100);
+    CHECK(readImage(dir/L"0/atlas.png").px.size()<demo.sheet(0).px.size());
+    demo.changeFrame(0,0,1,true);CHECK(demo.motions[0].markers[8].event==L"Footstep");
+    save(demo,L"game.celw");CHECK(load(L"game.celw").motions[0].markers[8].event==L"Footstep");
+    Project small=blank(16,16,2);small.remember(L"Test");
+    gameExport(small,0,dir/L"all",Preset::Batch);
+    CHECK(std::filesystem::exists(dir/L"all/Outfit-1/Motion-0/atlas.json"));
     std::cout<<"PASS production workflows\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }
