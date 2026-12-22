@@ -26,5 +26,16 @@ int main() try {
     auto q=load(L"studio.celw");
     CHECK(q.layers[1].locked && q.layers[1].group==L"Gear" && q.sheet(0).px==p.sheet(0).px);
     if(std::filesystem::exists(L"../dist/Examples/Kite.celw")) CHECK(load(L"../dist/Examples/Kite.celw").motions.size()==4);
+    auto kite=example(); auto original=kite.sheet(0).px;
+    kite.kit(); CHECK(kite.layers.size()==9 && kite.layers[5].visible && !kite.layers[6].visible);
+    auto royal=kite.sheet(0).px; CHECK(royal!=original);
+    kite.wear(0); CHECK(kite.sheet(0).px==original);
+    kite.wear(3); CHECK(kite.sheet(0).px==royal);
+    kite.variant(5,0xff993366); CHECK(kite.layers[9].visible&&!kite.layers[5].visible);
+    auto off=kite.offset(9,0,0,1);
+    cel(kite,0,0,0,1).x+=4;
+    CHECK(kite.offset(9,0,0,1).first==off.first+4);
+    kite.randomize(123); save(kite,L"royal.celw");
+    CHECK(load(L"royal.celw").sheet(0).px==kite.sheet(0).px);
     std::cout<<"PASS production workflows\n";
 } catch(const std::exception& ex) { std::cerr<<ex.what()<<'\n'; return 1; }

@@ -98,7 +98,7 @@ struct Viewport:Canvas {
         int x=R+16,r=w-R-32;
         rect({R,55,w-R,h-55},panel);
         rect({R,55,1,h-55},border);
-        label({x,64,r-80,36},L"Wardrobe",text,17,1);
+        button({x-5,65,105,34},Closet,L"Wardrobe ▾",true,L"Outfits and equipment");
         button({w-137,66,48,32},FX,L"FX",false,L"Layer effects");
         action({w-84,66,32,32},Import,importGlyph,L"Import PNG layer  ·  Ctrl I");
         action({w-48,66,32,32},NewLayer,plus,L"Add a blank layer");
@@ -120,10 +120,10 @@ struct Viewport:Canvas {
             rect({x+2,y+5,size,size},field,5);
             const auto& cel=item.clips[d.motion][d.frame*8+d.dir];
             if(cel.art) sprite(*cel.art,{x+5,y+8,size-6,size-6},true);
-            bool info=item.locked||!item.group.empty()||item.fx.blend||item.fx.clip;
+            bool info=!item.slot.empty()||item.locked||!item.group.empty()||item.fx.blend||item.fx.clip;
             label({x+size+13,y,r-size-50,b.h-(info?13:0)},item.name,!item.visible?soft:on?teal:text,13,1);
             if(info) label({x+size+13,y+b.h-20,r-size-50,16},
-                (item.locked?Name(L"Locked   "):L"")+(item.fx.blend?L"FX   ":L"")+(item.fx.clip?L"Clip   ":L"")+item.group,muted,11);
+                (item.locked?Name(L"Locked   "):L"")+(item.fx.blend?L"FX   ":L"")+(item.fx.clip?L"Clip   ":L"")+(item.group.empty()?item.slot:item.group),muted,11);
             add(b,SetLayer+l,item.name);
             action({w-47,b.cy()-15,30,30},Toggle+l,item.visible?eye:hidden,
                    (item.visible?L"Hide ":L"Show ")+item.name,item.visible && on);

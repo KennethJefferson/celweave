@@ -111,7 +111,7 @@ void Editor::importFile(const Path& path,bool replace) {
     edit([&]{
         if(replace) {
             doc.p.replaceArt(im,doc.layer,doc.motion,doc.dir,doc.frame);
-            doc.track().visible=true;
+            doc.p.equip(doc.layer);
         } else {
             doc.p.importLayer(im,path.stem().wstring().substr(0,96),doc.motion,doc.dir);
             doc.layer=int(doc.p.layers.size())-1;
@@ -208,7 +208,7 @@ void Editor::execute(int id) {
     else if(id>=Direction) doc.dir=id-Direction;
     else if(id>=SetMotion) { doc.motion=id-SetMotion; doc.frame=0; lastTick=GetTickCount64(); subframe=0; }
     else if(id>=Toggle) {
-        auto& track=p.layers.at(id-Toggle); edit([&]{track.visible=!track.visible;});
+        auto& track=p.layers.at(id-Toggle); edit([&]{p.equip(id-Toggle,!track.visible);});
         mode=Preview::Outfit;
     } else if(id>=SetLayer) doc.layer=id-SetLayer;
     else if(id>=SetFrame) { doc.frame=id-SetFrame; pause(); }
@@ -286,7 +286,7 @@ void Editor::execute(int id) {
         if(s.empty()) break;
         edit([&]{
             p.addLayer(s); doc.layer=int(p.layers.size())-1;
-            if(id==CopyLayer) { doc.track()=p.layers[l]; doc.track().name=s; doc.track().visible=true; }
+            if(id==CopyLayer) { int uid=doc.track().uid; doc.track()=p.layers[l]; doc.track().uid=uid; doc.track().name=s; p.equip(doc.layer); }
         });
         mode=Preview::Outfit; reveal(); break;
     }

@@ -64,6 +64,7 @@ Image& Cel::edit(int w,int h) {
 void Project::addLayer(Name name) {
     require(layers.size()<maxLayers,"Limit of 32 layers reached.");
     Layer l;
+    l.uid=nextId++;
     l.name=std::move(name);
     for (auto& m:motions) l.clips.emplace_back(m.count*directions);
     layers.push_back(std::move(l));
@@ -102,14 +103,24 @@ void Project::swapFrame(int clip,int a,int b) {
 }
 Image Project::compose(int clip,int frame,int dir,Preview mode,int selected) const {
     Image out(w,h);
-    for (int i=0;i<int(layers.size());i++) {
+    std::vector<int> order;
+    for (int i=0;i<int(layers.size());i++) order.push_back(i);
+    auto depth=[&](int i) {
+        const auto& l=layers[i];
+        return l.clips[clip][frame*directions+dir].depth - (l.turnBehind && dir>=3 && dir<=5 ? 100:0);
+    };
+    std::stable_sort(order.begin(),order.end(),[&](int a,int b){return depth(a)<depth(b);});
+    for (int i:order) {
         auto& l=layers[i];
         if (mode==Preview::Outfit && !l.visible) continue;
         if (mode==Preview::Solo && i!=selected) continue;
         if (mode==Preview::Pair && i && i!=selected) continue;
         if (mode==Preview::Base && i) continue;
         auto& c=l.clips.at(clip).at(frame*directions+dir);
-        if (c.art) composite(out,*c.art,c.x,c.y,l);
+        if(c.art) {
+            auto [x,y]=offset(i,clip,frame,dir);
+            composite(out,*c.art,x,y,l);
+        }
     }
     return out;
 }

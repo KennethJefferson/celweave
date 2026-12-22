@@ -40,13 +40,14 @@ void Editor::adjust(int dx,int dy) {
 }
 void Editor::mark(int x,int y) {
     auto& c=doc.current();
-    int tx=x-c.x,ty=y-c.y;
+    auto [ox,oy]=doc.p.offset(doc.layer,doc.motion,doc.frame,doc.dir);
+    int tx=x-ox,ty=y-oy;
     if(tool==Move) {
         if(x!=lastX||y!=lastY) adjust(x-lastX,y-lastY);
     } else {
         Image& im=c.edit(doc.p.w,doc.p.h);
         if(tool==Bucket) fill(im,tx,ty,ink);
-        else stroke(im,lastX-c.x,lastY-c.y,tx,ty,tool==Eraser?0:ink,brush);
+        else stroke(im,lastX-ox,lastY-oy,tx,ty,tool==Eraser?0:ink,brush);
         doc.p.propagate(doc.layer,doc.motion,doc.frame,doc.dir);
     }
     cacheVer=~0ull;

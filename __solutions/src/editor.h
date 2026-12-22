@@ -28,7 +28,8 @@ enum Cmd {
 enum StudioCmd {
     Studio=3000, FX, Lock, Group, GroupEye, ClipBelow, Outline, Shadow, Glow, Brightness,
     ClearFX, Link, ResizeLibrary, ResizeInspector, ResizeTimeline, ResetLayout, Recover, AutoSave,
-    Blend=3100
+    Blend=3100, Closet=3200,Slot, Pin, ParentLayer, Depth, AutoDepth, SaveLook,
+    Shuffle, Tint, RemoveTint, MakeVariant, Kit, LookList=3300, AttachList=3400
 };
 Name prompt(HWND owner,Name title,Name label,Name value=L"");
 Path home();

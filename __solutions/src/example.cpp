@@ -15,6 +15,7 @@ constexpr Pixel ink=0x201831,skin=0xffc394, light=0xffdfad, shade=0xd97768, rose
 enum Part { body,boots,coat,scarf,hair };
 struct Brush {
     Image* layers[5];
+    Point headPin{};
     int layer=0;
     Point o={0,0};
     // Punch silhouettes through more distant clothing as the limbs cross.
@@ -219,6 +220,7 @@ void pose(Brush& b,int motion,int frame,int dir) {
     b.box(6,0,3,3,cream);
     b.o={0,0};
     arm(1);
+    b.headPin=head;
     b.o=head;
     b.head(view,flutter,idle && frame==5);
     if(dir>4) for(auto im:b.layers) for(int row=0;row<im->h;row++)
@@ -235,7 +237,13 @@ Project example() {
         Brush b;
         for(int l=0;l<5;l++) b.layers[l]=&cel(p,l,m,f,d).edit(p.w,p.h);
         pose(b,m,f,d);
+        auto& base=cel(p,0,m,f,d);
+        base.pinX=d>4?127-b.headPin.x:b.headPin.x;
+        base.pinY=b.headPin.y;
     }
+    p.layers[1].slot=L"Boots"; p.layers[2].slot=L"Jacket";
+    p.layers[3].slot=L"Scarf"; p.layers[4].slot=L"Hair";
+    p.remember(L"Courier");
     return p;
 }
 }

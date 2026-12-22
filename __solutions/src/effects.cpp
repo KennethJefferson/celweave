@@ -39,13 +39,21 @@ static Pixel blendPixel(Pixel src,Pixel dst,const Effects& fx,int opacity) {
 void composite(Image& out,const Image& art,int x,int y,const Layer& l) {
     auto& fx=l.fx;
     int radius=std::max(fx.glow,fx.outline);
-    if(!radius && !fx.shadow && !fx.brightness && !fx.clip && !fx.blend) {
+    if(!l.tint && !radius && !fx.shadow && !fx.brightness && !fx.clip && !fx.blend) {
         draw(out,art,x,y,l.alpha); return;
     }
     // Generate the halo from the original alpha, never from a partially rendered effect.
     for(int j=0;j<out.h;++j) for(int i=0;i<out.w;++i) {
         Pixel& dst=out.px[j*out.w+i];
         auto src=art.get(i-x,j-y);
+        if(l.tint && (src>>24)) {
+            unsigned lum=(((src>>16)&255)*3+((src>>8)&255)*6+(src&255))/10;
+            auto tone=[&](int k) {
+                unsigned t=(l.tint>>k)&255;
+                return (lum<128?lum*t/128:t+(255-t)*(lum-128)/127)<<k;
+            };
+            src=(src&0xff000000)|tone(16)|tone(8)|tone(0);
+        }
         if(fx.clip && !(dst>>24)) continue;
         if((src>>24)<255) {
             if(fx.shadow) {

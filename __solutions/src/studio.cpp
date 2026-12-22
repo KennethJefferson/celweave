@@ -38,7 +38,24 @@ struct Menu {
 void Editor::buildMenu(HMENU m,int kind) {
     Menu ui{m};
     auto& l=doc.track();
+    if(kind==Closet || kind==ParentLayer) {
+        auto& project=doc.p;
+        if(kind==ParentLayer) {
+            ui.add(AttachList,L"Detached",!l.parent);
+            for(int i=0;i<int(project.layers.size());i++) if(i!=doc.layer)
+                ui.add(AttachList+1+i,project.layers[i].name,l.parent==project.layers[i].uid);
+            return;
+        }
+        ui.add(Slot,L"Equipment slot…"); ui.add(ParentLayer,L"Attach to…");
+        ui.add(Pin,L"Attachment point…");ui.add(Depth,L"Frame draw order…");
+        ui.add(AutoDepth,L"Behind when facing away",l.turnBehind);ui.gap();
+        ui.add(Tint,L"Tint with ink");ui.add(RemoveTint,L"Original colors");
+        ui.add(MakeVariant,L"Create variant in ink color");ui.add(Kit,L"Add mix-and-match kit");
+        ui.gap();ui.add(SaveLook,L"Save current outfit…");ui.add(Shuffle,L"Randomize equipment");
+        for(int i=0;i<int(project.looks.size());i++) ui.add(LookList+i,project.looks[i].name);
+    }
     if(kind==Studio || kind==LayerMenu) {
+        ui.add(Closet,L"Wardrobe and presets…");
         if(kind==LayerMenu) ui.gap();
         ui.add(FX,L"Layer effects…"); ui.add(Lock,L"Lock artwork",l.locked);
         ui.add(Group,L"Assign layer group…"); ui.add(GroupEye,L"Toggle whole group",false,!l.group.empty());
@@ -65,7 +82,50 @@ void Editor::studio(int cmd) {
     auto& l=doc.track();
     auto& fx=l.fx;
     if(cmd>=Blend && cmd<Blend+5) { edit([&]{fx.blend=cmd-Blend;}); return; }
+    if(cmd>=LookList && cmd<LookList+64) {
+        edit([&]{p.wear(cmd-LookList);});mode=Preview::Outfit; return;
+    }
+    if(cmd>=AttachList && cmd<AttachList+33) {
+        int dest=cmd-AttachList-1;
+        for(int i=dest,n=0;i>=0;i=p.findId(p.layers[i].parent)) {
+            require(i!=doc.layer && n++<maxLayers,"A layer cannot attach to itself.");
+        }
+        edit([&]{l.parent=dest<0?0:p.layers.at(dest).uid;}); return;
+    }
     switch(cmd) {
+    case Closet:case ParentLayer:menu(cmd);break;
+    case Slot:case SaveLook:{
+        auto s=prompt(hwnd,cmd==Slot?L"Equipment slot":L"Save outfit",
+                      cmd==Slot?L"Same name swaps items. Use - to detach.":L"Name (reuses an existing name)",
+                      cmd==Slot?l.slot:L"Look "+num(int(p.looks.size()+1)));
+        if(!s.empty()) edit([&]{
+            if(cmd==Slot){l.slot=s==L"-"?Name{}:s;p.equip(doc.layer);}
+            else p.remember(s);
+        });
+        break;
+    }
+    case Pin:case Depth: {
+        pause(); auto& c=doc.current();
+        Name s=prompt(hwnd,cmd==Pin?L"Pivot in layer pixels":L"Draw order",
+            cmd==Pin?L"X   Y   (uses current Move scope)":L"Depth from -99 to 99 (uses Move scope)",
+            cmd==Pin?num(c.pinX)+L" "+num(c.pinY):num(c.depth));
+        if(s.empty()) return;
+        int x=0,y=0; std::wistringstream in(s);
+        require((in>>x) && (cmd==Pin?bool(in>>y) && abs(double(x))<=8192 && abs(double(y))<=8192:abs(double(x))<=99),"Invalid coordinates or depth.");
+        edit([&]{
+            for(int i=0;i<doc.clip().count*8;i++) {
+                if((scope<2 && i%8!=doc.dir)||(scope==0 && i/8!=doc.frame)) continue;
+                auto& item=l.clips[doc.motion][i];
+                if(cmd==Pin){item.pinX=x;item.pinY=y;}else item.depth=x;
+            }
+        });break;
+    }
+    case AutoDepth:edit([&]{l.turnBehind=!l.turnBehind;});break;
+    case Tint:case RemoveTint:edit([&]{l.tint=cmd==Tint?ink:0;});break;
+    case Shuffle:edit([&]{p.randomize(GetTickCount());});mode=Preview::Outfit;break;
+    case Kit:case MakeVariant:
+        edit([&]{if(cmd==Kit)p.kit();else p.variant(doc.layer,ink);doc.layer=int(p.layers.size())-(cmd==Kit?4:1);});
+        mode=Preview::Outfit;reveal();break;
     case Studio: case FX:menu(cmd);break;
     case Lock:edit([&]{l.locked=!l.locked;});break;
     case Group:{

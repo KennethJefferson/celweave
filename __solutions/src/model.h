@@ -33,7 +33,7 @@ void fill(Image&, int x, int y, Pixel);
 struct Cel {
     std::shared_ptr<Image> art;
     int x=0, y=0;
-    int link=0;
+    int link=0,pinX=0,pinY=0,depth=0;
     Image& edit(int w,int h);
 };
 using Track = std::vector<Cel>; // frame-major, then facing
@@ -49,13 +49,29 @@ struct Layer {
     Effects fx;
     bool locked=false;
     Name group;
+    Name slot;
+    int uid=0,parent=0;
+    Pixel tint=0;
+    bool turnBehind=false;
 };
 struct Motion {
     Name name;
     int count=8, fps=14;
 };
 enum class Preview { Outfit, Base, Pair, Solo };
+struct Choice { int uid; Pixel tint; bool visible; };
+struct Look { Name name; std::vector<Choice> parts; };
 struct Project {
+    int nextId=1;
+    std::vector<Look> looks;
+    void equip(int layer,bool visible=true);
+    void remember(Name);
+    void wear(int index);
+    void randomize(uint32_t seed);
+    void variant(int index,Pixel color);
+    void kit();
+    std::pair<int,int> offset(int layer,int m,int f,int dir) const;
+    int findId(int uid) const;
     Name title;
     int w=128, h=128;
     std::vector<Motion> motions;

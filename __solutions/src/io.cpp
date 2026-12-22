@@ -49,7 +49,7 @@ Image readImage(const Path& path) {
 }
 
 static constexpr uint32_t legacy=0x31574c43, signature=0x32574c43;
-static constexpr int format=11;
+static constexpr int format=12;
 static constexpr size_t artBudget=128u*1024*1024; // pixels
 void save(const Project& p,const Path& path) {
     replaceFile(path,[&](const Path& tmp) {
@@ -84,6 +84,16 @@ void save(const Project& p,const Path& path) {
             name(l.group); word(l.locked); word(l.fx.blend); word(l.fx.clip);
             word(l.fx.outline); word(l.fx.shadow); word(l.fx.glow); word(l.fx.brightness);
             for(auto& t:l.clips) for(auto& c:t) word(c.link);
+        }
+        word(p.nextId);
+        for(auto& l:p.layers) {
+            name(l.slot); word(l.uid); word(l.parent); word(l.tint); word(l.turnBehind);
+            for(auto& t:l.clips) for(auto& c:t) {word(c.pinX);word(c.pinY);word(c.depth);}
+        }
+        word(uint32_t(p.looks.size()));
+        for(auto& look:p.looks) {
+            name(look.name); word(uint32_t(look.parts.size()));
+            for(auto& part:look.parts) {word(part.uid);word(part.tint);word(part.visible);}
         }
         word(~signature);
         out.close(); require(out.good(),"Project write failed. Check free space.");
@@ -143,7 +153,24 @@ Project load(const Path& path) {
             l.fx.glow=bounded(0,6); l.fx.brightness=bounded(-100,100);
             for(auto& t:l.clips) for(auto& c:t) c.link=bounded(0,1024);
         }
-        (void)version;
+        if(version>=12) {
+            p.nextId=bounded(2,10000000);
+            for(auto& l:p.layers) {
+                l.slot=name(); l.uid=bounded(1,p.nextId-1); l.parent=bounded(0,p.nextId-1);
+                l.tint=word(); l.turnBehind=bounded(0,1)!=0;
+                for(auto& t:l.clips) for(auto& c:t) {
+                    c.pinX=bounded(-8192,8192); c.pinY=bounded(-8192,8192); c.depth=bounded(-99,99);
+                }
+            }
+            for(int i=0;i<layers;i++) require(p.findId(p.layers[i].uid)==i,"Duplicate layer ID.");
+            p.looks.resize(bounded(0,64));
+            for(auto& look:p.looks) {
+                look.name=name(); look.parts.resize(bounded(0,maxLayers));
+                for(auto& part:look.parts) {
+                    part.uid=bounded(1,p.nextId-1);part.tint=word();part.visible=bounded(0,1)!=0;
+                }
+            }
+        }
     }
     require(word()==~magic && in.peek()==EOF,"Damaged project footer.");
     return p;
